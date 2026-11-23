@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>奧斯特電生磁實驗</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: full-screen 3D lab bench with a glass tabletop; the control panel docks left on landscape tablets and becomes a bottom sheet in portrait. Single dark "lab at night" look. */
+:root {
+  --bg: #0b1622;
+  --panel: rgba(13, 27, 40, 0.9);
+  --card: #142a3c;
+  --card-hi: #1b3750;
+  --line: #27445d;
+  --fg: #e8eff6;
+  --muted: #9bb0c2;
+  --copper: #d68d52;
+  --field: #52d3ff;
+  --result: #ff9b3d;
+  --north: #f05252;
+  --on: #34c486;
+  --off: #66798a;
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; touch-action: none; }
+
+/* Top bar */
+.topbar {
+  position: fixed; z-index: 5; pointer-events: none;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+}
+.title { min-width: 0; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.title h1 { margin: 0; font-size: clamp(19px, 2.6vw, 26px); font-weight: 700; letter-spacing: .03em; text-wrap: balance; }
+.title h1 .bolt { color: var(--copper); }
+.title p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.tips { pointer-events: auto; max-width: 330px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.chip-btn {
+  font: inherit; font-size: 14px; font-weight: 500; color: var(--fg); cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+  padding: 8px 16px; min-height: 40px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.tips-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 12px 16px; font-size: 14px; line-height: 1.65;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.tips-card ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+b.n { color: var(--north); }
+b.r { color: var(--result); }
+b.f { color: var(--field); }
+b.y { color: #ffd84a; }
+
+/* Panel */
+.panel {
+  position: fixed; z-index: 6; display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 14px 40px rgba(0,0,0,.4);
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 16px; }
+.panel-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.ghost { font: inherit; font-size: 14px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+.panel-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.panel.collapsed .panel-body { display: none; }
+
+@media (orientation: landscape) and (min-width: 760px) {
+  .panel {
+    left: max(16px, env(safe-area-inset-left, 0px));
+    top: calc(env(safe-area-inset-top, 0px) + 88px);
+    width: 316px;
+    max-height: calc(100% - 104px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (orientation: portrait), (max-width: 759px) {
+  .panel {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    max-height: 47%;
+  }
+  .panel-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .tips { max-width: min(330px, 58vw); }
+  .title p { display: none; }
+}
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card-head .label { font-size: 15px; font-weight: 500; }
+.pill { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.pill.on { color: var(--on); background: rgba(52,196,134,.16); }
+.pill.off { color: var(--muted); background: rgba(102,121,138,.25); }
+.pill.cur { color: #ffd84a; background: rgba(255,216,74,.14); }
+.pill.neutral { color: var(--fg); background: rgba(255,255,255,.08); }
+.small { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+
+.btn {
+  min-height: 48px; border-radius: 10px; border: 1px solid transparent; cursor: pointer;
+  font: inherit; font-size: 16px; font-weight: 700; color: #fff;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: transform .12s ease, background-color .2s ease;
+}
+.btn:active { transform: scale(.97); }
+.btn:focus-visible, .seg button:focus-visible, .ghost:focus-visible, .chip-btn:focus-visible, .switch:focus-visible, input[type=range]:focus-visible { outline: 3px solid var(--field); outline-offset: 2px; }
+.btn.power-on { background: #1f8f60; }
+.btn.power-off { background: #3d4f60; }
+.btn.reverse { background: #2b5f9e; }
+
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg button {
+  font: inherit; font-size: 15px; font-weight: 500; min-height: 46px; border-radius: 10px; cursor: pointer;
+  background: transparent; color: var(--muted); border: 1px solid var(--line);
+}
+.seg button[aria-pressed="true"] { background: var(--card-hi); color: var(--fg); border-color: var(--copper); box-shadow: inset 0 0 0 1px var(--copper); }
+.seg.three { grid-template-columns: repeat(3, 1fr); }
+.seg.three button { font-size: 14px; }
+
+input[type=range] { width: 100%; height: 32px; accent-color: var(--copper); margin: 0; }
+.scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+.switch-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.switch { position: relative; width: 56px; height: 32px; border-radius: 999px; border: 1px solid var(--line); background: #3a4b5b; cursor: pointer; flex: none; padding: 0; transition: background-color .2s ease; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s ease; }
+.switch[aria-checked="true"] { background: #1c8fb8; border-color: var(--field); }
+.switch[aria-checked="true"]::after { transform: translateX(24px); }
+
+.legend { display: grid; gap: 8px; font-size: 13px; line-height: 1.55; }
+.legend .row { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+.sw { width: 22px; height: 6px; border-radius: 3px; margin-top: 8px; }
+.sw.field { background: var(--field); }
+.sw.result { background: var(--result); }
+.sw.hand { height: auto; margin-top: 0; font-size: 16px; line-height: 1.3; background: none; }
+
+.readout { margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,155,61,.12); color: var(--result); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.hint { margin: 2px 4px 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .switch, .switch::after { transition: none; }
+}
+</style>
+
+<div id="stage" aria-label="3D 實驗場景：用手指拖曳可旋轉，兩指捏合可縮放"></div>
+
+<header class="topbar">
+  <div class="title">
+    <h1><span class="bolt">⚡</span> 奧斯特的電生磁實驗</h1>
+    <p>通電的導線，會讓旁邊的指北針轉向</p>
+  </div>
+  <div class="tips">
+    <button id="tipsBtn" class="chip-btn" aria-expanded="true" aria-controls="tipsCard">觀察重點</button>
+    <div id="tipsCard" class="tips-card">
+      <ol>
+        <li>通電後，指北針的<b class="n">紅色 N 極</b>轉向哪一邊？</li>
+        <li>把<b>電流方向</b>反過來，指北針會怎樣？</li>
+        <li>導線從指北針<b>上方</b>換到<b>下方</b>，偏轉方向有什麼不同？</li>
+        <li>打開磁力線，看看<b class="r">橘色箭頭</b>和指北針是不是指向同一邊。</li>
+      </ol>
+    </div>
+  </div>
+</header>
+
+<aside id="panel" class="panel" aria-label="實驗操作">
+  <div class="panel-head">
+    <h2>實驗操作</h2>
+    <button id="collapseBtn" class="ghost" aria-expanded="true" aria-controls="panelBody">收起</button>
+  </div>
+  <div class="panel-body" id="panelBody">
+
+    <section class="card">
+      <div class="card-head"><span class="label">電源</span><span id="powerPill" class="pill on">通電中</span></div>
+      <button id="powerBtn" class="btn power-on" type="button">關閉電源</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="label">電流方向</span><span id="currentPill" class="pill cur">由南往北</span></div>
+      <button id="reverseBtn" class="btn reverse" type="button">⇄ 電池反接（電流反向）</button>
+      <p class="small"><b class="y">黃色光點</b>流動的方向就是電流方向：從電池的正極（＋）流出，繞一圈回到負極（－）。</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="label">導線位置</span></div>
+      <div class="seg" role="group" aria-label="導線位置">
+        <button id="posAbove" type="button" aria-pressed="true">在指北針上方</button>
+        <button id="posBelow" type="button" aria-pressed="false">在指北針下方</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="label">導線擺放方向</span><span id="anglePill" class="pill neutral">南北向</span></div>
+      <input id="angle" type="range" min="-90" max="90" step="5" value="0" aria-label="導線擺放方向">
+      <div class="scale"><span>北偏西 90°</span><span>南北向</span><span>北偏東 90°</span></div>
+    </section>
+
+    <section class="card">
+      <div class="switch-row">
+        <span class="label" id="fieldLabel" style="font-size:15px;font-weight:500">顯示磁力線</span>
+        <button id="fieldSwitch" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="fieldLabel"></button>
+      </div>
+      <p id="fieldNote" class="small">先觀察指北針怎麼轉，再打開磁力線找原因。</p>
+      <div id="legend" class="legend" hidden>
+        <div class="row"><span class="sw field"></span><span><b class="f">藍色圈和箭頭</b>：電流在導線周圍產生的磁場（磁力線）。</span></div>
+        <div class="row"><span class="sw result"></span><span><b class="r">橘色箭頭</b>：指北針那裡的磁場方向（電流的磁場加上地球的磁場），<b class="n">N 極</b>會轉向它。</span></div>
+        <div class="row"><span class="sw hand">✋</span><span>右手定則：右手大拇指指向電流方向，四指彎曲的方向就是藍色箭頭的方向。</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="label">換個角度看</span></div>
+      <div class="seg three" role="group" aria-label="視角">
+        <button type="button" data-view="oblique" aria-pressed="true">斜看</button>
+        <button type="button" data-view="top" aria-pressed="false">從上往下</button>
+        <button type="button" data-view="along" aria-pressed="false">順著導線</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="label">電流大小</span><span id="levelPill" class="pill cur">大</span></div>
+      <input id="level" type="range" min="1" max="5" step="1" value="4" aria-label="電流大小">
+      <div class="scale"><span>很小</span><span>中</span><span>很大</span></div>
+      <p id="readout" class="readout" aria-live="polite">指北針偏西約 76°</p>
+      <p class="small">電流越大，指北針會偏得越多嗎？試試看！</p>
+    </section>
+
+    <p class="hint">用手指拖曳可以轉動畫面，兩指捏合可以放大縮小。</p>
+  </div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- Geometry and physics constants ----------
+  // World axes: -Z = north, +Z = south, +X = east, +Y = up. The glass tabletop is at y = 0.
+  var NEEDLE_Y = 0.6;              // height of the compass needle
+  var GAP = 3;                     // distance from the wire to the needle
+  var Y_ABOVE = NEEDLE_Y + GAP;
+  var Y_BELOW = NEEDLE_Y - GAP;
+  // Wire field at the needle (r = 3) for each current level, relative to Earth's field = 1.
+  // Deflection = atan(B): about 22°, 45°, 63°, 76°, 83°.
+  var LEVEL_B = [0.4, 1, 2, 4, 8];
+  var LEVEL_NAME = ["很小", "小", "中", "大", "很大"];
+  var LEVEL_SPEED = [2.5, 4, 5, 6, 8];   // current-dot speed, just a visual cue
+  var EARTH = 1;                  // Earth's horizontal field, pointing north
+  var HALF = 14;                   // half length of the long straight wire
+  var RET_X = 12;                  // the return lead runs far from the compass
+
+  var state = { power: true, dir: -1, pos: "above", deg: 0, field: false, view: "oblique", level: 4 };
+  // dir = +1: current flows along the wire's local +Z; dir = -1: along local -Z (south to north at 0°)
+  var targetRot = 0;               // wire rotation about Y, radians
+  var baseY = Y_ABOVE;
+
+  // ---------- Renderer, scene, camera ----------
+  var stage = $("stage");
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1622);
+  scene.fog = new THREE.FogExp2(0x0b1622, 0.008);
+
+  var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 8;
+  controls.maxDistance = 75;
+  controls.maxPolarAngle = Math.PI * 0.58;
+  controls.enablePan = false;
+
+  scene.add(new THREE.HemisphereLight(0xe2f1ff, 0x1a2633, 0.85));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.position.set(12, 30, 16);
+  scene.add(sun);
+
+  // ---------- Room: floor, glass table ----------
+  var floor = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ color: 0x0d1a27, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -10;
+  scene.add(floor);
+  var floorGrid = new THREE.GridHelper(90, 30, 0x1d3347, 0x16283a);
+  floorGrid.position.y = -9.98;
+  scene.add(floorGrid);
+
+  var glassGeo = new THREE.BoxGeometry(44, 0.2, 44);
+  var glass = new THREE.Mesh(glassGeo, new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.12, roughness: 0.1, metalness: 0, depthWrite: false }));
+  glass.position.y = -0.1;
+  scene.add(glass);
+  var glassEdge = new THREE.LineSegments(new THREE.EdgesGeometry(glassGeo), new THREE.LineBasicMaterial({ color: 0x86cbee, transparent: true, opacity: 0.55 }));
+  glassEdge.position.copy(glass.position);
+  scene.add(glassEdge);
+  var tableGrid = new THREE.GridHelper(44, 22, 0x5d87a6, 0x2f4e68);
+  tableGrid.position.y = 0.01;
+  tableGrid.material.transparent = true;
+  tableGrid.material.opacity = 0.45;
+  tableGrid.material.depthWrite = false;
+  scene.add(tableGrid);
+  var legMat = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.25, depthWrite: false });
+  [[-21, -21], [21, -21], [-21, 21], [21, 21]].forEach(function (p) {
+    var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 9.8, 16), legMat);
+    leg.position.set(p[0], -5.1, p[1]);
+    scene.add(leg);
+  });
+
+  // ---------- Text textures ----------
+  var FONT_STACK = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
+  var textItems = [];
+  function drawText(item) {
+    var c = item.canvas, g = c.getContext("2d");
+    g.clearRect(0, 0, c.width, c.height);
+    var size = item.size;
+    do {
+      g.font = "700 " + size + "px " + FONT_STACK;
+      size -= 6;
+    } while (g.measureText(item.text).width > c.width * 0.88 && size > 20);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    if (item.stroke) {
+      g.lineWidth = item.size * 0.16;
+      g.strokeStyle = "rgba(5,12,20,0.85)";
+      g.lineJoin = "round";
+      g.strokeText(item.text, c.width / 2, c.height / 2);
+    }
+    g.fillStyle = item.color;
+    g.fillText(item.text, c.width / 2, c.height / 2);
+    item.tex.needsUpdate = true;
+  }
+  function makeText(text, color, w, h, size, stroke) {
+    var canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    var tex = new THREE.CanvasTexture(canvas);
+    var item = { text: text, color: color, canvas: canvas, tex: tex, size: size, stroke: !!stroke };
+    drawText(item);
+    textItems.push(item);
+    return tex;
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { textItems.forEach(drawText); });
+  }
+
+  function groundLabel(text, color, x, z) {
+    var tex = makeText(text, color, 1024, 512, 300, false);
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.03, z);
+    m.renderOrder = 2;
+    scene.add(m);
+  }
+  groundLabel("北 N", "#f05252", 0, -18.5);
+  groundLabel("南 S", "#e8eff6", 0, 18.5);
+  groundLabel("東 E", "#7cc4ff", 18.5, 0);
+  groundLabel("西 W", "#7cc4ff", -18.5, 0);
+
+  function sprite(text, color, w, h) {
+    var tex = makeText(text, color, 512, 256, 200, true);
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    s.scale.set(w, h, 1);
+    return s;
+  }
+
+  // ---------- Compass ----------
+  var compass = new THREE.Group();
+  scene.add(compass);
+  var base = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.1, 0.36, 56), new THREE.MeshStandardMaterial({ color: 0x8a9aa8, roughness: 0.5, metalness: 0.3 }));
+  base.position.y = 0.18;
+  compass.add(base);
+
+  var dialCanvas = document.createElement("canvas");
+  dialCanvas.width = dialCanvas.height = 1024;
+  var dialTex = new THREE.CanvasTexture(dialCanvas);
+  function drawDial() {
+    var g = dialCanvas.getContext("2d"), c = 512;
+    g.clearRect(0, 0, 1024, 1024);
+    g.fillStyle = "#ebe6da";
+    g.beginPath(); g.arc(c, c, 510, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#3b4652";
+    for (var d = 0; d < 360; d += 5) {
+      var a = d * Math.PI / 180;
+      var len = d % 30 === 0 ? 56 : (d % 10 === 0 ? 36 : 18);
+      g.lineWidth = d % 30 === 0 ? 6 : 3;
+      g.beginPath();
+      g.moveTo(c + 500 * Math.sin(a), c - 500 * Math.cos(a));
+      g.lineTo(c + (500 - len) * Math.sin(a), c - (500 - len) * Math.cos(a));
+      g.stroke();
+    }
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "700 34px " + FONT_STACK;
+    g.fillStyle = "#4a5562";
+    for (var n = 30; n < 360; n += 30) {
+      if (n % 90 === 0) continue;
+      var b = n * Math.PI / 180;
+      g.fillText(String(n), c + 405 * Math.sin(b), c - 405 * Math.cos(b));
+    }
+    var marks = [["北", 0, "#d93636"], ["東", 90, "#24313d"], ["南", 180, "#24313d"], ["西", 270, "#24313d"]];
+    g.font = "700 92px " + FONT_STACK;
+    marks.forEach(function (m) {
+      var r = m[1] * Math.PI / 180;
+      g.fillStyle = m[2];
+      g.fillText(m[0], c + 385 * Math.sin(r), c - 385 * Math.cos(r));
+    });
+    dialTex.needsUpdate = true;
+  }
+  drawDial();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawDial);
+  var dial = new THREE.Mesh(new THREE.CircleGeometry(3.85, 72), new THREE.MeshBasicMaterial({ map: dialTex }));
+  dial.rotation.x = -Math.PI / 2;   // canvas top faces north (-Z)
+  dial.position.y = 0.365;
+  compass.add(dial);
+
+  var needle = new THREE.Group();
+  needle.position.y = NEEDLE_Y;
+  compass.add(needle);
+  var nPole = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.0, 4), new THREE.MeshStandardMaterial({ color: 0xe53b3b, roughness: 0.45 }));
+  nPole.rotation.x = -Math.PI / 2;  // tip toward -Z (north) at rotation 0
+  nPole.position.z = -1.5;
+  nPole.scale.z = 0.4;
+  needle.add(nPole);
+  var sPole = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.0, 4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }));
+  sPole.rotation.x = Math.PI / 2;
+  sPole.position.z = 1.5;
+  sPole.scale.z = 0.4;
+  needle.add(sPole);
+  var pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0xf2c94c, metalness: 0.7, roughness: 0.3 }));
+  needle.add(pivot);
+
+  // Orange arrow: the total field at the needle (wire field + Earth's field)
+  var resultArrow = new THREE.Group();
+  resultArrow.position.set(0, NEEDLE_Y + 0.8, 0);
+  var resultMat = new THREE.MeshBasicMaterial({ color: 0xff9b3d });
+  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.4, 12), resultMat);
+  shaft.rotation.x = Math.PI / 2;
+  shaft.position.z = -0.9;
+  resultArrow.add(shaft);
+  var head = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 16), resultMat);
+  head.rotation.x = -Math.PI / 2;
+  head.position.z = -2.5;
+  resultArrow.add(head);
+  var resultTag = sprite("指北針受到的磁場", "#ffb066", 3.6, 1.8);
+  resultTag.position.set(0, 0.9, -3.3);
+  resultArrow.add(resultTag);
+  resultArrow.visible = false;
+  scene.add(resultArrow);
+
+  // ---------- Circuit (wire + battery + return lead), all inside wireGroup ----------
+  var wireGroup = new THREE.Group();
+  wireGroup.position.y = baseY;
+  scene.add(wireGroup);
+  var fadeMats = [];
+  function fm(m) { fadeMats.push(m); return m; }
+  var copper = fm(new THREE.MeshStandardMaterial({ color: 0xc9773d, metalness: 0.75, roughness: 0.3 }));
+  var lead = fm(new THREE.MeshStandardMaterial({ color: 0xa8612e, metalness: 0.6, roughness: 0.4 }));
+  var UP = new THREE.Vector3(0, 1, 0);
+  function V(x, z) { return new THREE.Vector3(x, 0, z); }
+  function rod(a, b, r, mat) {
+    var d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 20), mat);
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(UP, d.normalize());
+    wireGroup.add(m);
+  }
+  rod(V(0, -HALF), V(0, HALF), 0.25, copper);
+  rod(V(0, HALF), V(RET_X, HALF), 0.16, lead);
+  rod(V(0, -HALF), V(RET_X, -HALF), 0.16, lead);
+  rod(V(RET_X, HALF), V(RET_X, 2.2), 0.16, lead);
+  rod(V(RET_X, -HALF), V(RET_X, -2.2), 0.16, lead);
+  [V(0, HALF), V(0, -HALF), V(RET_X, HALF), V(RET_X, -HALF)].forEach(function (p) {
+    var s = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), copper);
+    s.position.copy(p);
+    wireGroup.add(s);
+  });
+
+  // Battery sits on the return lead, axis along local Z
+  var batBody = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 3.6, 32), fm(new THREE.MeshStandardMaterial({ color: 0x35506b, roughness: 0.5 })));
+  batBody.rotation.x = Math.PI / 2;
+  batBody.position.set(RET_X, 0, 0);
+  wireGroup.add(batBody);
+  var plusGroup = new THREE.Group();
+  var redMat = fm(new THREE.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.4 }));
+  var plusCap = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.4, 32), redMat);
+  plusCap.rotation.x = Math.PI / 2;
+  plusGroup.add(plusCap);
+  var nub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 24), redMat);
+  nub.rotation.x = Math.PI / 2;
+  nub.position.z = 0.35;
+  plusGroup.add(nub);
+  wireGroup.add(plusGroup);
+  var minusCap = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.4, 32), fm(new THREE.MeshStandardMaterial({ color: 0x1b222b, roughness: 0.5 })));
+  minusCap.rotation.x = Math.PI / 2;
+  wireGroup.add(minusCap);
+  var plusTag = sprite("＋", "#ff6b6b", 1.8, 0.9);
+  var minusTag = sprite("－", "#cfd8e3", 1.8, 0.9);
+  wireGroup.add(plusTag, minusTag);
+  fadeMats.push(plusTag.material, minusTag.material);
+
+  function placeBattery() {
+    // Inside the battery, current goes from - to +. On the return lead the current runs along -dir,
+    // so the + terminal sits at local z = -2 * dir.
+    var sign = -state.dir;
+    plusGroup.position.set(RET_X, 0, sign * 2.0);
+    plusGroup.scale.z = sign;
+    minusCap.position.set(RET_X, 0, -sign * 2.0);
+    plusTag.position.set(RET_X, 1.9, sign * 2.2);
+    minusTag.position.set(RET_X, 1.9, -sign * 2.2);
+  }
+
+  // Current dots travel around the closed loop
+  var loop = [V(0, -HALF), V(0, HALF), V(RET_X, HALF), V(RET_X, -HALF)];
+  var segLen = [], total = 0;
+  for (var i = 0; i < 4; i++) { segLen[i] = loop[i].distanceTo(loop[(i + 1) % 4]); total += segLen[i]; }
+  var dotMat = fm(new THREE.MeshBasicMaterial({ color: 0xffd84a }));
+  var dotGeo = new THREE.SphereGeometry(0.3, 12, 10);
+  var dots = [];
+  var DOT_COUNT = 40;
+  for (var j = 0; j < DOT_COUNT; j++) {
+    var dm = new THREE.Mesh(dotGeo, dotMat);
+    dm.userData.s = j * total / DOT_COUNT;
+    wireGroup.add(dm);
+    dots.push(dm);
+  }
+  function placeDot(dot) {
+    var s = ((dot.userData.s % total) + total) % total;
+    for (var k = 0; k < 4; k++) {
+      if (s <= segLen[k]) {
+        var a = loop[k], b = loop[(k + 1) % 4];
+        dot.position.lerpVectors(a, b, s / segLen[k]);
+        dot.visible = state.power && !(k === 2 && Math.abs(dot.position.z) < 2.4);
+        return;
+      }
+      s -= segLen[k];
+    }
+  }
+  dots.forEach(placeDot);
+
+  // ---------- Magnetic field lines (in wireGroup's local frame, wire along local Z) ----------
+  var fieldGroup = new THREE.Group();
+  wireGroup.add(fieldGroup);
+  fieldGroup.visible = false;
+  var tubeMat = new THREE.MeshBasicMaterial({ color: 0x52d3ff, transparent: true, opacity: 0.8, depthWrite: false });
+  var arrowMat = new THREE.MeshBasicMaterial({ color: 0x8fe6ff });
+  var arrowGeo = new THREE.ConeGeometry(0.3, 0.85, 14);
+  var fieldArrows = [];
+
+  function buildField(wireY) {
+    while (fieldGroup.children.length) {
+      var ch = fieldGroup.children.pop();
+      if (ch.geometry && ch.geometry !== arrowGeo) ch.geometry.dispose();
+    }
+    fieldArrows.length = 0;
+    var rel = NEEDLE_Y - wireY;            // needle position relative to the wire (local y)
+    var R0 = Math.abs(rel);                // this circle passes exactly through the needle centre
+    var radii = [R0, R0 + 2.2, R0 + 4.4];
+    [-7, 0, 7].forEach(function (z) {
+      radii.forEach(function (r, ri) {
+        var pts = [];
+        for (var a = 0; a < 96; a++) {
+          var t = a / 96 * Math.PI * 2;
+          pts.push(new THREE.Vector3(r * Math.cos(t), r * Math.sin(t), z));
+        }
+        var tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, 0.05, 6, true), tubeMat);
+        fieldGroup.add(tube);
+        [[r, 0], [0, r], [-r, 0], [0, -r]].forEach(function (q) {
+          // The arrow where the circle crosses the needle is replaced by the orange total-field arrow
+          if (z === 0 && ri === 0 && q[0] === 0 && Math.abs(q[1] - rel) < 1e-6) return;
+          var ar = new THREE.Mesh(arrowGeo, arrowMat);
+          ar.position.set(q[0], q[1], z);
+          fieldGroup.add(ar);
+          fieldArrows.push(ar);
+        });
+      });
+    });
+    updateArrows();
+  }
+  var tmpDir = new THREE.Vector3();
+  function updateArrows() {
+    // B ∝ I × r with I = (0, 0, dir) and r = (x, y, 0): (-dir·y, dir·x, 0)
+    fieldArrows.forEach(function (ar) {
+      tmpDir.set(-state.dir * ar.position.y, state.dir * ar.position.x, 0).normalize();
+      ar.quaternion.setFromUnitVectors(UP, tmpDir);
+    });
+  }
+  buildField(Y_ABOVE);
+
+  // ---------- Physics: field at the needle from the wire's actual position ----------
+  var C = new THREE.Vector3(0, NEEDLE_Y, 0);
+  var u = new THREE.Vector3(), w = new THREE.Vector3(), rv = new THREE.Vector3(), Bw = new THREE.Vector3();
+  function fieldAngle() {
+    var th = wireGroup.rotation.y;
+    u.set(Math.sin(th), 0, Math.cos(th));               // wire direction
+    w.subVectors(C, wireGroup.position);
+    rv.copy(w).addScaledVector(u, -w.dot(u));           // perpendicular from wire to needle
+    var r2 = Math.max(rv.lengthSq(), 0.5);
+    Bw.set(0, 0, 0);
+    if (state.power) Bw.crossVectors(u, rv).multiplyScalar(state.dir * LEVEL_B[state.level - 1] * GAP / r2);  // |B| ∝ I / r
+    var Bx = Bw.x, Bz = Bw.z - EARTH;                   // only horizontal parts turn the needle
+    return Math.atan2(-Bx, -Bz);                        // rotation that points the N tip along B
+  }
+
+  // ---------- Wire move between above / below ----------
+  var trans = { active: false, t: 0, from: Y_ABOVE, to: Y_ABOVE, dur: 1.5 };
+  function setOpacity(op) {
+    fadeMats.forEach(function (m) { m.opacity = op; m.transparent = op < 0.999; m.depthWrite = op >= 0.999; });
+  }
+  function moveWire(pos) {
+    if (trans.active || pos === state.pos) return;
+    state.pos = pos;
+    trans.active = true; trans.t = 0; trans.from = baseY;
+    trans.to = pos === "above" ? Y_ABOVE : Y_BELOW;
+    renderUI();
+  }
+
+  // ---------- Camera views ----------
+  var camTween = { active: false, t: 0, p0: new THREE.Vector3(), p1: new THREE.Vector3(), t0: new THREE.Vector3(), t1: new THREE.Vector3() };
+  function viewPose(name) {
+    var aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    var s = Math.max(1, Math.pow(1.3 / aspect, 0.85));
+    var target = new THREE.Vector3(0, 0.5, 0), pos;
+    if (name === "top") {
+      target.set(0, 0, 0);
+      pos = new THREE.Vector3(0, 40 * s, 0.001);
+    } else if (name === "along") {
+      var wy = state.pos === "above" ? Y_ABOVE : Y_BELOW;
+      target.set(0, (NEEDLE_Y + wy) / 2, 0);
+      pos = new THREE.Vector3(Math.sin(targetRot), 0, Math.cos(targetRot)).multiplyScalar(30 * s).add(target);
+      pos.y += 1.5;
+    } else {
+      pos = new THREE.Vector3(17, 16, 24).multiplyScalar(s).add(target);
+    }
+    return { pos: pos, target: target };
+  }
+  function goView(name, instant) {
+    state.view = name;
+    var p = viewPose(name);
+    if (instant) {
+      camera.position.copy(p.pos); controls.target.copy(p.target); controls.update();
+    } else {
+      camTween.p0.copy(camera.position); camTween.t0.copy(controls.target);
+      camTween.p1.copy(p.pos); camTween.t1.copy(p.target);
+      camTween.t = 0; camTween.active = true;
+    }
+    renderUI();
+  }
+  controls.addEventListener("start", function () { camTween.active = false; });
+
+  // ---------- Layout: keep the scene centred in the area the panel leaves free ----------
+  var panel = $("panel");
+  var sideQuery = window.matchMedia("(orientation: landscape) and (min-width: 760px)");
+  function applyLayout() {
+    var W = window.innerWidth, H = window.innerHeight;
+    renderer.setSize(W, H);
+    var rect = panel.getBoundingClientRect(), sx = 0, sy = 0;
+    if (sideQuery.matches) sx = Math.min(rect.right * 0.85, W * 0.45);
+    else sy = Math.min((H - rect.top) * 0.85, H * 0.45);
+    if (sx > 1 || sy > 1) {
+      camera.aspect = (W + sx) / (H + sy);
+      camera.setViewOffset(W + sx, H + sy, 0, sy, W, H);
+    } else {
+      camera.aspect = W / H;
+      camera.clearViewOffset();
+    }
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", applyLayout);
+  if (window.ResizeObserver) new ResizeObserver(applyLayout).observe(panel);
+
+  // ---------- UI ----------
+  function bearingText(b) {
+    b = Math.round(((b % 360) + 360) % 360) % 360;
+    var card = { 0: "北", 90: "東", 180: "南", 270: "西" };
+    if (card[b] !== undefined) return { exact: true, to: card[b], from: card[(b + 180) % 360] };
+    var t;
+    if (b < 90) t = "北偏東 " + b + "°";
+    else if (b < 180) t = "南偏東 " + (180 - b) + "°";
+    else if (b < 270) t = "南偏西 " + (b - 180) + "°";
+    else t = "北偏西 " + (360 - b) + "°";
+    return { exact: false, text: t };
+  }
+  function renderUI() {
+    var pp = $("powerPill"), pb = $("powerBtn");
+    pp.textContent = state.power ? "通電中" : "已斷電";
+    pp.className = "pill " + (state.power ? "on" : "off");
+    pb.textContent = state.power ? "關閉電源" : "打開電源";
+    pb.className = "btn " + (state.power ? "power-on" : "power-off");
+
+    var fx = state.dir * Math.sin(targetRot), fz = state.dir * Math.cos(targetRot);
+    var bt = bearingText(Math.atan2(fx, -fz) * 180 / Math.PI);
+    var cp = $("currentPill");
+    cp.textContent = bt.exact ? ("由" + bt.from + "往" + bt.to) : ("往" + bt.text);
+    cp.className = "pill " + (state.power ? "cur" : "off");
+
+    $("posAbove").setAttribute("aria-pressed", String(state.pos === "above"));
+    $("posBelow").setAttribute("aria-pressed", String(state.pos === "below"));
+
+    var d = state.deg;
+    $("anglePill").textContent = d === 0 ? "南北向" : (Math.abs(d) === 90 ? "東西向" : (d > 0 ? "北偏東 " + d + "°" : "北偏西 " + (-d) + "°"));
+
+    $("fieldSwitch").setAttribute("aria-checked", String(state.field));
+    $("legend").hidden = !state.field;
+    $("fieldNote").textContent = !state.power
+      ? "沒有電流，就沒有電流的磁場。先打開電源吧！"
+      : (state.field ? "藍色箭頭排成一圈圈，環繞著導線。" : "先觀察指北針怎麼轉，再打開磁力線找原因。");
+
+    document.querySelectorAll("[data-view]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === state.view));
+    });
+
+    var lp = $("levelPill");
+    lp.textContent = LEVEL_NAME[state.level - 1];
+    lp.className = "pill " + (state.power ? "cur" : "off");
+
+    placeBattery();
+    updateArrows();
+  }
+
+  $("powerBtn").addEventListener("click", function () { state.power = !state.power; dots.forEach(placeDot); renderUI(); });
+  $("reverseBtn").addEventListener("click", function () { state.dir *= -1; renderUI(); });
+  $("posAbove").addEventListener("click", function () { moveWire("above"); });
+  $("posBelow").addEventListener("click", function () { moveWire("below"); });
+  $("angle").addEventListener("input", function (e) {
+    state.deg = parseInt(e.target.value, 10) || 0;
+    targetRot = -state.deg * Math.PI / 180;   // positive slider = north end turns east
+    renderUI();
+  });
+  $("fieldSwitch").addEventListener("click", function () { state.field = !state.field; renderUI(); });
+  $("level").addEventListener("input", function (e) {
+    state.level = Math.min(5, Math.max(1, parseInt(e.target.value, 10) || 4));
+    renderUI();
+  });
+  // Deflection readout: uses the settled direction (the total field), not the swinging needle
+  var lastReadout = "";
+  function updateReadout(target) {
+    var txt;
+    var deg = Math.round(Math.abs(target) * 180 / Math.PI);
+    if (!state.power) txt = "沒有電流：指北針指向北方";
+    else if (trans.active) txt = "導線移動中…";
+    else if (deg === 0) txt = "指北針沒有偏轉";
+    else if (deg >= 179) txt = "指北針轉向南方";
+    else txt = "指北針偏" + (target > 0 ? "西" : "東") + "約 " + deg + "°";
+    if (txt !== lastReadout) { $("readout").textContent = txt; lastReadout = txt; }
+  }
+  document.querySelectorAll("[data-view]").forEach(function (b) {
+    b.addEventListener("click", function () { goView(b.getAttribute("data-view"), false); });
+  });
+  $("collapseBtn").addEventListener("click", function () {
+    var c = panel.classList.toggle("collapsed");
+    this.textContent = c ? "展開" : "收起";
+    this.setAttribute("aria-expanded", String(!c));
+    requestAnimationFrame(applyLayout);
+  });
+  var tipsCard = $("tipsCard"), tipsBtn = $("tipsBtn");
+  function setTips(open) { tipsCard.hidden = !open; tipsBtn.setAttribute("aria-expanded", String(open)); tipsBtn.textContent = open ? "觀察重點 ▴" : "觀察重點 ▾"; }
+  tipsBtn.addEventListener("click", function () { setTips(tipsCard.hidden); });
+  setTips(sideQuery.matches);
+
+  // ---------- Animation loop ----------
+  var needleAngle = 0, needleVel = 0;
+  var clock = new THREE.Clock();
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+
+  function frame() {
+    requestAnimationFrame(frame);
+    var dt = Math.min(clock.getDelta(), 0.05);
+
+    // Wire rotation eases toward the slider value
+    wireGroup.rotation.y += (targetRot - wireGroup.rotation.y) * (1 - Math.exp(-6 * dt));
+
+    // Above/below move: step sideways around the compass, fade slightly, settle at the new height
+    var lateral = 0;
+    if (trans.active) {
+      trans.t = Math.min(1, trans.t + dt / trans.dur);
+      var e = smooth(trans.t), bump = Math.sin(Math.PI * trans.t);
+      baseY = trans.from + (trans.to - trans.from) * e;
+      lateral = 7 * bump;
+      setOpacity(1 - 0.6 * bump);
+      if (trans.t >= 1) {
+        trans.active = false; baseY = trans.to; setOpacity(1);
+        buildField(baseY);
+        if (state.view === "along") goView("along", false);
+      }
+    }
+    var th = wireGroup.rotation.y;
+    wireGroup.position.set(lateral * Math.cos(th), baseY, -lateral * Math.sin(th));
+
+    // Current dots
+    if (state.power) {
+      dots.forEach(function (d) { d.userData.s += LEVEL_SPEED[state.level - 1] * dt * state.dir; placeDot(d); });
+    }
+
+    // Needle: a damped rotational spring toward the total field
+    var target = fieldAngle();
+    var diff = wrap(target - needleAngle);
+    var torque = 28 * (Math.abs(diff) < Math.PI / 2 ? Math.sin(diff) : (diff >= 0 ? 1 : -1));
+    needleVel += (torque - 6.5 * needleVel) * dt;
+    needleAngle = wrap(needleAngle + needleVel * dt);
+    needle.rotation.y = needleAngle;
+
+    var showField = state.power && state.field && !trans.active;
+    fieldGroup.visible = showField;
+    resultArrow.visible = showField;
+    resultArrow.rotation.y = target;
+    updateReadout(target);
+
+    // Camera tween
+    if (camTween.active) {
+      camTween.t = Math.min(1, camTween.t + dt / 0.9);
+      var ce = smooth(camTween.t);
+      camera.position.lerpVectors(camTween.p0, camTween.p1, ce);
+      controls.target.lerpVectors(camTween.t0, camTween.t1, ce);
+      if (camTween.t >= 1) camTween.active = false;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  renderUI();
+  applyLayout();
+  goView("oblique", true);
+  frame();
+})();
+</script>
