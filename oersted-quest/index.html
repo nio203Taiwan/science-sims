@@ -1,0 +1,1474 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>電生磁闖關實驗室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* 版面：沿用奧斯特實驗的「夜間實驗室」深色風格。上方是報到與關卡列；
+   需要 3D 的關卡（自由實驗室、第 2、3 關）左邊是 3D 實驗桌、右邊是任務面板，直式平板改成上下排；
+   第 1、4 關與過關榜是置中的卡片頁。 */
+:root {
+  --bg: #0b1622;
+  --panel: rgba(13, 27, 40, 0.92);
+  --card: #142a3c;
+  --card-hi: #1b3750;
+  --line: #27445d;
+  --fg: #e8eff6;
+  --muted: #9bb0c2;
+  --copper: #d68d52;
+  --field: #52d3ff;
+  --result: #ff9b3d;
+  --north: #f05252;
+  --on: #34c486;
+  --off: #66798a;
+  --good: #34c486;
+  --bad: #ff6b6b;
+  --gold: #ffd84a;
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; -webkit-tap-highlight-color: transparent; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+[hidden] { display: none !important; }
+button { font: inherit; }
+b.n { color: var(--north); } b.r { color: var(--result); } b.f { color: var(--field); } b.y { color: var(--gold); }
+:focus-visible { outline: 3px solid var(--field); outline-offset: 2px; }
+
+/* ---------- 頂部列 ---------- */
+.top { flex: none; background: #0e1d2b; border-bottom: 1px solid var(--line); padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 8px; }
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand .logo { width: 40px; height: 40px; border-radius: 12px; background: var(--copper); color: #1a0f05; display: grid; place-items: center; font-size: 22px; flex: none; }
+.brand h1 { margin: 0; font-size: clamp(17px, 2.3vw, 22px); font-weight: 900; letter-spacing: .02em; }
+.brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.player { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.player .who { background: rgba(255,216,74,.14); color: var(--gold); font-weight: 900; padding: 6px 12px; border-radius: 999px; }
+.player .mode { color: var(--muted); font-size: 11px; }
+.link { background: none; border: 0; color: var(--field); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 4px; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.tab { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; padding: 6px 14px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; text-align: left; }
+.tab span:first-child { font-weight: 700; font-size: 14px; color: var(--fg); }
+.tab span + span { font-size: 11px; }
+.tab[aria-current="page"] { background: var(--card-hi); border-color: var(--copper); box-shadow: inset 0 0 0 1px var(--copper); }
+.tab.passed span + span { color: var(--good); }
+
+/* ---------- 主區 ---------- */
+.app { flex: 1; min-height: 0; position: relative; }
+.sim-wrap { position: relative; background: var(--bg); }
+#stage { position: absolute; inset: 0; }
+#stage canvas { display: block; touch-action: none; }
+.hud { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.hud span { background: rgba(11,22,34,.82); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+#readout { color: var(--result); font-variant-numeric: tabular-nums; }
+.hud-hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--muted); pointer-events: none; text-shadow: 0 1px 4px #000; }
+.side { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #0d1a27; }
+.page { overflow-y: auto; -webkit-overflow-scrolling: touch; height: 100%; padding: 20px max(16px, env(safe-area-inset-left, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)); }
+.page-inner { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+
+.app[data-mode="sim"] .page { display: none; }
+.app[data-mode="page"] .sim-wrap, .app[data-mode="page"] .side { display: none; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .app[data-mode="sim"] { display: grid; grid-template-columns: minmax(0, 1fr) 390px; }
+  .app[data-mode="sim"] .sim-wrap { height: 100%; }
+  .app[data-mode="sim"] .side { border-left: 1px solid var(--line); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+@media not all and (min-width: 900px) and (orientation: landscape) {
+  .app[data-mode="sim"] { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .app[data-mode="sim"] .sim-wrap { position: sticky; top: 0; z-index: 2; height: 46vh; min-height: 260px; border-bottom: 1px solid var(--line); }
+  .app[data-mode="sim"] .side { overflow: visible; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- 卡片與控制項（沿用原教材） ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card-head .label { font-size: 15px; font-weight: 700; }
+.pill { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.pill.on { color: var(--on); background: rgba(52,196,134,.16); }
+.pill.off { color: var(--muted); background: rgba(102,121,138,.25); }
+.pill.cur { color: var(--gold); background: rgba(255,216,74,.14); }
+.pill.neutral { color: var(--fg); background: rgba(255,255,255,.08); }
+.small { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.controls { display: grid; gap: 10px; }
+.ctl-title { margin: 6px 2px 0; font-size: 13px; color: var(--muted); font-weight: 700; }
+
+.btn { min-height: 48px; border-radius: 12px; border: 1px solid transparent; cursor: pointer; font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; transition: transform .12s ease, background-color .2s ease; }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.power-on { background: #1f8f60; }
+.btn.power-off { background: #3d4f60; }
+.btn.reverse { background: #2b5f9e; }
+.btn.primary { background: var(--copper); color: #1a0f05; }
+.btn.secondary { background: transparent; border-color: var(--line); color: var(--fg); }
+.btn.go { background: #1f8f60; }
+
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg button { font-size: 15px; font-weight: 500; min-height: 46px; border-radius: 10px; cursor: pointer; background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--card-hi); color: var(--fg); border-color: var(--copper); box-shadow: inset 0 0 0 1px var(--copper); }
+.seg.three { grid-template-columns: repeat(3, 1fr); }
+.seg.three button { font-size: 14px; }
+input[type=range] { width: 100%; height: 32px; accent-color: var(--copper); margin: 0; }
+.scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.switch-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.switch { position: relative; width: 56px; height: 32px; border-radius: 999px; border: 1px solid var(--line); background: #3a4b5b; cursor: pointer; flex: none; padding: 0; transition: background-color .2s ease; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s ease; }
+.switch[aria-checked="true"] { background: #1c8fb8; border-color: var(--field); }
+.switch[aria-checked="true"]::after { transform: translateX(24px); }
+.legend { display: grid; gap: 8px; font-size: 13px; line-height: 1.55; }
+.legend .row { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+.sw { width: 22px; height: 6px; border-radius: 3px; margin-top: 8px; }
+.sw.field { background: var(--field); }
+.sw.result { background: var(--result); }
+.sw.hand { height: auto; margin-top: 0; font-size: 16px; line-height: 1.3; background: none; }
+
+/* ---------- 任務卡、題目 ---------- */
+.mission { border-color: var(--copper); }
+.kicker { align-self: flex-start; justify-self: start; display: inline-block; font-size: 12px; font-weight: 900; letter-spacing: .04em; padding: 3px 10px; border-radius: 999px; background: rgba(214,141,82,.18); color: #f0b27f; }
+.mission h2, .qcard h2 { margin: 0; font-size: 18px; line-height: 1.45; font-weight: 900; text-wrap: pretty; }
+.mission p, .qcard p { margin: 0; line-height: 1.65; }
+.conds { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.conds li { display: flex; gap: 8px; align-items: center; font-size: 14px; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.conds li.ok { border-color: rgba(52,196,134,.6); background: rgba(52,196,134,.1); }
+.conds li .mk { width: 22px; text-align: center; flex: none; }
+.opts { display: grid; gap: 8px; }
+.opt { text-align: left; min-height: 50px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-hi); color: var(--fg); cursor: pointer; font-size: 15px; line-height: 1.5; display: flex; gap: 10px; align-items: center; }
+.opt:hover:not(:disabled) { border-color: var(--copper); }
+.opt:disabled { cursor: default; }
+.opt .tag { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; background: rgba(255,255,255,.08); }
+.opt.right { border-color: var(--good); background: rgba(52,196,134,.16); }
+.opt.wrong { border-color: var(--bad); background: rgba(255,107,107,.14); }
+.opts.locked .opt:not(.right):not(.wrong) { opacity: .5; }
+.fb { border-radius: 12px; padding: 12px 14px; line-height: 1.65; font-size: 14px; }
+.fb.good { background: rgba(52,196,134,.12); border: 1px solid rgba(52,196,134,.5); }
+.fb.bad { background: rgba(255,107,107,.1); border: 1px solid rgba(255,107,107,.45); }
+.fb strong { display: block; font-size: 15px; margin-bottom: 2px; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.row-btns .btn { flex: 1 1 160px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.stat small { display: block; font-size: 11px; color: var(--muted); }
+.stat b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.dots { display: flex; gap: 5px; flex-wrap: wrap; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: #2a4258; }
+.dots i.now { background: var(--copper); }
+.dots i.ok { background: var(--good); }
+.dots i.no { background: var(--bad); }
+.setup { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.setup div { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.setup small { display: block; color: var(--muted); font-size: 12px; }
+.setup b { font-size: 17px; color: var(--gold); }
+.hero { background: linear-gradient(135deg, #17324a, #0f2234 60%, #2b1d12); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: grid; gap: 8px; }
+.hero h2 { margin: 0; font-size: clamp(20px, 3vw, 26px); font-weight: 900; }
+.hero p { margin: 0; color: var(--muted); line-height: 1.7; }
+
+/* ---------- 過關榜 ---------- */
+.board-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+@media (min-width: 860px) { .board-grid { grid-template-columns: 5fr 7fr; align-items: start; } .page-inner.wide { max-width: 1100px; } }
+.levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.levels li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); }
+.levels li.ok { border-color: rgba(52,196,134,.6); background: rgba(52,196,134,.08); }
+.levels li div { min-width: 0; }
+.levels li b { display: block; }
+.levels li small { color: var(--muted); font-size: 12px; }
+.levels li .btn { min-height: 38px; font-size: 13px; padding: 0 12px; flex: none; }
+.total { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #08121c; border-radius: 14px; padding: 14px; border: 1px solid var(--line); }
+.total b { font-size: 32px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter button { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 700; }
+.filter button[aria-pressed="true"] { background: var(--copper); border-color: var(--copper); color: #1a0f05; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+td { padding: 9px 6px; border-bottom: 1px solid rgba(39,68,93,.5); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.mine td { background: rgba(255,216,74,.08); }
+
+/* ---------- 報到、提示 ---------- */
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(5,12,20,.86); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 24px 16px; overflow-y: auto; }
+.login { background: #12263a; border: 1px solid var(--line); border-radius: 22px; padding: 24px; width: 100%; max-width: 420px; display: grid; gap: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.login h2 { margin: 0; text-align: center; font-size: 22px; font-weight: 900; }
+.login .intro { margin: 0; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.login fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.login legend, .login label.l { font-size: 14px; font-weight: 900; margin-bottom: 6px; padding: 0; }
+.cls-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.cls-pill { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; border: 2px solid var(--line); font-weight: 900; cursor: pointer; background: #0d1a27; }
+input:checked + .cls-pill { background: var(--copper); border-color: var(--copper); color: #1a0f05; }
+input:focus-visible + .cls-pill { outline: 3px solid var(--field); outline-offset: 2px; }
+.text-in { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: #0d1a27; color: var(--fg); font: inherit; font-size: 16px; }
+.err { margin: 0; color: var(--bad); font-weight: 700; font-size: 14px; }
+.toast { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 112px); width: min(560px, calc(100% - 32px)); border-radius: 14px; padding: 12px 14px; font-weight: 700; font-size: 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.toast.info { background: #17324a; border: 1px solid var(--field); }
+.toast.success { background: #123a2b; border: 1px solid var(--good); }
+.toast.warn { background: #3a2412; border: 1px solid var(--result); }
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .switch, .switch::after { transition: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<!-- 報到 -->
+<div id="loginOverlay" class="overlay" hidden>
+  <form id="loginForm" class="login" novalidate>
+    <div style="text-align:center;font-size:44px" aria-hidden="true">⚡🧭</div>
+    <h2>電生磁實驗室報到處</h2>
+    <p class="intro">輸入班級和姓名，開始你的個人闖關！四關全部通過，就能登上過關榜。</p>
+    <fieldset>
+      <legend>① 你的班級</legend>
+      <div class="cls-grid">
+        <label><input type="radio" name="cls" value="601" class="sr" checked><span class="cls-pill">601</span></label>
+        <label><input type="radio" name="cls" value="602" class="sr"><span class="cls-pill">602</span></label>
+        <label><input type="radio" name="cls" value="其他" class="sr" id="clsOther"><span class="cls-pill">其他</span></label>
+      </div>
+      <input id="clsOtherText" class="text-in" maxlength="10" placeholder="請輸入班級，例如 603" hidden>
+    </fieldset>
+    <div>
+      <label class="l" for="loginName" style="display:block">② 你的姓名</label>
+      <input id="loginName" class="text-in" maxlength="12" autocomplete="off" placeholder="例如：王小明">
+    </div>
+    <p id="loginErr" class="err" role="alert" hidden></p>
+    <button type="submit" class="btn primary">開始闖關 →</button>
+    <button type="button" id="demoBtn" class="link" style="justify-self:center">老師示範模式（不記錄成績）</button>
+  </form>
+</div>
+
+<header class="top">
+  <div class="top-row">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">⚡</div>
+      <div>
+        <h1>電生磁闖關實驗室</h1>
+        <p>6上 第4單元 電磁作用・活動 2-1 通電電線對指北針的影響</p>
+      </div>
+    </div>
+    <div id="playerChip" class="player" hidden>
+      <span class="who">🧭 <span id="playerLabel"></span></span>
+      <span id="storeMode" class="mode"></span>
+      <button type="button" id="switchBtn" class="link">換人</button>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="闖關關卡">
+    <button class="tab" data-stage="l1"><span>第 1 關・奧斯特的發現</span><span id="tabNote-l1">暖身 5 題</span></button>
+    <button class="tab" data-stage="l2"><span>第 2 關・實驗任務</span><span id="tabNote-l2">操作 3D 實驗</span></button>
+    <button class="tab" data-stage="l3"><span>第 3 關・預測大挑戰</span><span id="tabNote-l3">先預測再通電</span></button>
+    <button class="tab" data-stage="l4"><span>第 4 關・論證測驗</span><span id="tabNote-l4">10 題</span></button>
+    <button class="tab" data-stage="board"><span>🏆 我的闖關＆過關榜</span><span>進度與排名</span></button>
+    <button class="tab" data-stage="lab"><span>🔬 自由實驗室</span><span>隨意操作</span></button>
+  </nav>
+</header>
+
+<div id="toast" class="toast info" role="status" hidden><span id="toastMsg"></span><button type="button" class="link" id="toastClose">關閉</button></div>
+
+<main id="app" class="app" data-mode="page">
+  <section class="sim-wrap" aria-label="3D 實驗場景">
+    <div id="stage" aria-label="3D 實驗場景：用手指拖曳可旋轉，兩指捏合可縮放"></div>
+    <div class="hud" aria-live="polite">
+      <span id="hudCur">電流：由南往北</span>
+      <span id="hudPos">導線在上方</span>
+      <span id="readout">指北針偏西約 76°</span>
+    </div>
+    <div class="hud-hint">拖曳旋轉畫面・兩指縮放</div>
+  </section>
+
+  <aside class="side" id="side">
+    <div id="missionBox" class="controls"></div>
+
+    <div id="controls" class="controls">
+      <p class="ctl-title" id="ctlTitle">實驗操作</p>
+      <section class="card" data-ctl="power">
+        <div class="card-head"><span class="label">電源</span><span id="powerPill" class="pill on">通電中</span></div>
+        <button id="powerBtn" class="btn power-on" type="button">關閉電源</button>
+      </section>
+      <section class="card" data-ctl="dir">
+        <div class="card-head"><span class="label">電流方向</span><span id="currentPill" class="pill cur">由南往北</span></div>
+        <button id="reverseBtn" class="btn reverse" type="button">⇄ 電池反接（電流反向）</button>
+        <p class="small"><b class="y">黃色光點</b>流動的方向就是電流方向：從電池的正極（＋）流出，繞一圈回到負極（－）。</p>
+      </section>
+      <section class="card" data-ctl="pos">
+        <div class="card-head"><span class="label">導線位置</span></div>
+        <div class="seg" role="group" aria-label="導線位置">
+          <button id="posAbove" type="button" aria-pressed="true">在指北針上方</button>
+          <button id="posBelow" type="button" aria-pressed="false">在指北針下方</button>
+        </div>
+      </section>
+      <section class="card" data-ctl="angle">
+        <div class="card-head"><span class="label">導線擺放方向</span><span id="anglePill" class="pill neutral">南北向</span></div>
+        <input id="angle" type="range" min="-90" max="90" step="5" value="0" aria-label="導線擺放方向">
+        <div class="scale"><span>北偏西 90°</span><span>南北向</span><span>北偏東 90°</span></div>
+      </section>
+      <section class="card" data-ctl="field">
+        <div class="switch-row">
+          <span class="label" id="fieldLabel" style="font-size:15px;font-weight:700">顯示磁力線</span>
+          <button id="fieldSwitch" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="fieldLabel"></button>
+        </div>
+        <p id="fieldNote" class="small">先觀察指北針怎麼轉，再打開磁力線找原因。</p>
+        <div id="legend" class="legend" hidden>
+          <div class="row"><span class="sw field"></span><span><b class="f">藍色圈和箭頭</b>：電流在導線周圍產生的磁場（磁力線）。</span></div>
+          <div class="row"><span class="sw result"></span><span><b class="r">橘色箭頭</b>：指北針那裡的磁場方向（電流的磁場加上地球的磁場），<b class="n">N 極</b>會轉向它。</span></div>
+          <div class="row"><span class="sw hand">✋</span><span>右手定則：右手大拇指指向電流方向，四指彎曲的方向就是藍色箭頭的方向。</span></div>
+        </div>
+      </section>
+      <section class="card" data-ctl="view">
+        <div class="card-head"><span class="label">換個角度看</span></div>
+        <div class="seg three" role="group" aria-label="視角">
+          <button type="button" data-view="oblique" aria-pressed="true">斜看</button>
+          <button type="button" data-view="top" aria-pressed="false">從上往下</button>
+          <button type="button" data-view="along" aria-pressed="false">順著導線</button>
+        </div>
+      </section>
+      <section class="card" data-ctl="level">
+        <div class="card-head"><span class="label">電流大小</span><span id="levelPill" class="pill cur">大</span></div>
+        <input id="level" type="range" min="1" max="5" step="1" value="4" aria-label="電流大小">
+        <div class="scale"><span>很小</span><span>中</span><span>很大</span></div>
+        <p class="small">電流越大，指北針會偏得越多嗎？試試看！</p>
+      </section>
+    </div>
+  </aside>
+
+  <section class="page" id="page">
+    <div class="page-inner" id="pageInner"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+/* =====================================================================
+   A. 3D 奧斯特實驗（沿用原教材的物理與畫面，改成放在容器裡，並開放給關卡呼叫）
+   ===================================================================== */
+var Sim = (typeof THREE === "undefined" || !THREE.OrbitControls) ? (function () {
+  // 3D 程式庫沒載入（網路不穩）：關卡題目照常可用，3D 畫面顯示提示
+  var st = document.getElementById("stage");
+  st.innerHTML = '<p style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#9bb0c2;line-height:1.7">3D 實驗沒有載入成功（可能是網路不穩）。<br>請重新整理頁面再試一次。</p>';
+  var snap = { power: true, dir: -1, pos: "above", deg: 0, field: false, view: "oblique", level: 4, moving: false };
+  return { get: function () { return snap; }, set: function () {}, reset: function () {}, onChange: function () {}, setVisible: function () {},
+    showControls: function () {} };
+})() : (function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+
+  // World axes: -Z = north, +Z = south, +X = east, +Y = up. The glass tabletop is at y = 0.
+  var NEEDLE_Y = 0.6, GAP = 3;
+  var Y_ABOVE = NEEDLE_Y + GAP, Y_BELOW = NEEDLE_Y - GAP;
+  var LEVEL_B = [0.4, 1, 2, 4, 8];             // 偏轉約 22°, 45°, 63°, 76°, 83°
+  var LEVEL_NAME = ["很小", "小", "中", "大", "很大"];
+  var LEVEL_SPEED = [2.5, 4, 5, 6, 8];
+  var EARTH = 1, HALF = 14, RET_X = 12;
+
+  var state = { power: true, dir: -1, pos: "above", deg: 0, field: false, view: "oblique", level: 4 };
+  var targetRot = 0, baseY = Y_ABOVE;
+  var listeners = [];
+  var visible = false;
+
+  var stage = $("stage");
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1622);
+  scene.fog = new THREE.FogExp2(0x0b1622, 0.008);
+  var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 8; controls.maxDistance = 75;
+  controls.maxPolarAngle = Math.PI * 0.58; controls.enablePan = false;
+
+  scene.add(new THREE.HemisphereLight(0xe2f1ff, 0x1a2633, 0.85));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.position.set(12, 30, 16);
+  scene.add(sun);
+
+  var floor = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ color: 0x0d1a27, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -10; scene.add(floor);
+  var floorGrid = new THREE.GridHelper(90, 30, 0x1d3347, 0x16283a);
+  floorGrid.position.y = -9.98; scene.add(floorGrid);
+  var glassGeo = new THREE.BoxGeometry(44, 0.2, 44);
+  var glass = new THREE.Mesh(glassGeo, new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.12, roughness: 0.1, metalness: 0, depthWrite: false }));
+  glass.position.y = -0.1; scene.add(glass);
+  var glassEdge = new THREE.LineSegments(new THREE.EdgesGeometry(glassGeo), new THREE.LineBasicMaterial({ color: 0x86cbee, transparent: true, opacity: 0.55 }));
+  glassEdge.position.copy(glass.position); scene.add(glassEdge);
+  var tableGrid = new THREE.GridHelper(44, 22, 0x5d87a6, 0x2f4e68);
+  tableGrid.position.y = 0.01; tableGrid.material.transparent = true; tableGrid.material.opacity = 0.45; tableGrid.material.depthWrite = false;
+  scene.add(tableGrid);
+  var legMat = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.25, depthWrite: false });
+  [[-21, -21], [21, -21], [-21, 21], [21, 21]].forEach(function (p) {
+    var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 9.8, 16), legMat);
+    leg.position.set(p[0], -5.1, p[1]); scene.add(leg);
+  });
+
+  var FONT_STACK = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
+  var textItems = [];
+  function drawText(item) {
+    var c = item.canvas, g = c.getContext("2d");
+    g.clearRect(0, 0, c.width, c.height);
+    var size = item.size;
+    do { g.font = "700 " + size + "px " + FONT_STACK; size -= 6; } while (g.measureText(item.text).width > c.width * 0.88 && size > 20);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (item.stroke) { g.lineWidth = item.size * 0.16; g.strokeStyle = "rgba(5,12,20,0.85)"; g.lineJoin = "round"; g.strokeText(item.text, c.width / 2, c.height / 2); }
+    g.fillStyle = item.color; g.fillText(item.text, c.width / 2, c.height / 2);
+    item.tex.needsUpdate = true;
+  }
+  function makeText(text, color, w, h, size, stroke) {
+    var canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+    var tex = new THREE.CanvasTexture(canvas);
+    var item = { text: text, color: color, canvas: canvas, tex: tex, size: size, stroke: !!stroke };
+    drawText(item); textItems.push(item); return tex;
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { textItems.forEach(drawText); });
+  function groundLabel(text, color, x, z) {
+    var tex = makeText(text, color, 1024, 512, 300, false);
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); m.renderOrder = 2; scene.add(m);
+  }
+  groundLabel("北 N", "#f05252", 0, -18.5);
+  groundLabel("南 S", "#e8eff6", 0, 18.5);
+  groundLabel("東 E", "#7cc4ff", 18.5, 0);
+  groundLabel("西 W", "#7cc4ff", -18.5, 0);
+  function sprite(text, color, w, h) {
+    var tex = makeText(text, color, 512, 256, 200, true);
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    s.scale.set(w, h, 1); return s;
+  }
+
+  // Compass
+  var compass = new THREE.Group(); scene.add(compass);
+  var base = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.1, 0.36, 56), new THREE.MeshStandardMaterial({ color: 0x8a9aa8, roughness: 0.5, metalness: 0.3 }));
+  base.position.y = 0.18; compass.add(base);
+  var dialCanvas = document.createElement("canvas"); dialCanvas.width = dialCanvas.height = 1024;
+  var dialTex = new THREE.CanvasTexture(dialCanvas);
+  function drawDial() {
+    var g = dialCanvas.getContext("2d"), c = 512;
+    g.clearRect(0, 0, 1024, 1024);
+    g.fillStyle = "#ebe6da"; g.beginPath(); g.arc(c, c, 510, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#3b4652";
+    for (var d = 0; d < 360; d += 5) {
+      var a = d * Math.PI / 180, len = d % 30 === 0 ? 56 : (d % 10 === 0 ? 36 : 18);
+      g.lineWidth = d % 30 === 0 ? 6 : 3;
+      g.beginPath(); g.moveTo(c + 500 * Math.sin(a), c - 500 * Math.cos(a)); g.lineTo(c + (500 - len) * Math.sin(a), c - (500 - len) * Math.cos(a)); g.stroke();
+    }
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "700 34px " + FONT_STACK; g.fillStyle = "#4a5562";
+    for (var n = 30; n < 360; n += 30) { if (n % 90 === 0) continue; var b = n * Math.PI / 180; g.fillText(String(n), c + 405 * Math.sin(b), c - 405 * Math.cos(b)); }
+    var marks = [["北", 0, "#d93636"], ["東", 90, "#24313d"], ["南", 180, "#24313d"], ["西", 270, "#24313d"]];
+    g.font = "700 92px " + FONT_STACK;
+    marks.forEach(function (m) { var r = m[1] * Math.PI / 180; g.fillStyle = m[2]; g.fillText(m[0], c + 385 * Math.sin(r), c - 385 * Math.cos(r)); });
+    dialTex.needsUpdate = true;
+  }
+  drawDial();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawDial);
+  var dial = new THREE.Mesh(new THREE.CircleGeometry(3.85, 72), new THREE.MeshBasicMaterial({ map: dialTex }));
+  dial.rotation.x = -Math.PI / 2; dial.position.y = 0.365; compass.add(dial);
+  var needle = new THREE.Group(); needle.position.y = NEEDLE_Y; compass.add(needle);
+  var nPole = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.0, 4), new THREE.MeshStandardMaterial({ color: 0xe53b3b, roughness: 0.45 }));
+  nPole.rotation.x = -Math.PI / 2; nPole.position.z = -1.5; nPole.scale.z = 0.4; needle.add(nPole);
+  var sPole = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.0, 4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }));
+  sPole.rotation.x = Math.PI / 2; sPole.position.z = 1.5; sPole.scale.z = 0.4; needle.add(sPole);
+  needle.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0xf2c94c, metalness: 0.7, roughness: 0.3 })));
+
+  var resultArrow = new THREE.Group();
+  resultArrow.position.set(0, NEEDLE_Y + 0.8, 0);
+  var resultMat = new THREE.MeshBasicMaterial({ color: 0xff9b3d });
+  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.4, 12), resultMat);
+  shaft.rotation.x = Math.PI / 2; shaft.position.z = -0.9; resultArrow.add(shaft);
+  var head = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 16), resultMat);
+  head.rotation.x = -Math.PI / 2; head.position.z = -2.5; resultArrow.add(head);
+  var resultTag = sprite("指北針受到的磁場", "#ffb066", 3.6, 1.8);
+  resultTag.position.set(0, 0.9, -3.3); resultArrow.add(resultTag);
+  resultArrow.visible = false; scene.add(resultArrow);
+
+  // Circuit
+  var wireGroup = new THREE.Group(); wireGroup.position.y = baseY; scene.add(wireGroup);
+  var fadeMats = [];
+  function fm(m) { fadeMats.push(m); return m; }
+  var copper = fm(new THREE.MeshStandardMaterial({ color: 0xc9773d, metalness: 0.75, roughness: 0.3 }));
+  var lead = fm(new THREE.MeshStandardMaterial({ color: 0xa8612e, metalness: 0.6, roughness: 0.4 }));
+  var UP = new THREE.Vector3(0, 1, 0);
+  function V(x, z) { return new THREE.Vector3(x, 0, z); }
+  function rod(a, b, r, mat) {
+    var d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 20), mat);
+    m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); wireGroup.add(m);
+  }
+  rod(V(0, -HALF), V(0, HALF), 0.25, copper);
+  rod(V(0, HALF), V(RET_X, HALF), 0.16, lead);
+  rod(V(0, -HALF), V(RET_X, -HALF), 0.16, lead);
+  rod(V(RET_X, HALF), V(RET_X, 2.2), 0.16, lead);
+  rod(V(RET_X, -HALF), V(RET_X, -2.2), 0.16, lead);
+  [V(0, HALF), V(0, -HALF), V(RET_X, HALF), V(RET_X, -HALF)].forEach(function (p) {
+    var s = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), copper); s.position.copy(p); wireGroup.add(s);
+  });
+  var batBody = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 3.6, 32), fm(new THREE.MeshStandardMaterial({ color: 0x35506b, roughness: 0.5 })));
+  batBody.rotation.x = Math.PI / 2; batBody.position.set(RET_X, 0, 0); wireGroup.add(batBody);
+  var plusGroup = new THREE.Group();
+  var redMat = fm(new THREE.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.4 }));
+  var plusCap = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.4, 32), redMat);
+  plusCap.rotation.x = Math.PI / 2; plusGroup.add(plusCap);
+  var nub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 24), redMat);
+  nub.rotation.x = Math.PI / 2; nub.position.z = 0.35; plusGroup.add(nub);
+  wireGroup.add(plusGroup);
+  var minusCap = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.4, 32), fm(new THREE.MeshStandardMaterial({ color: 0x1b222b, roughness: 0.5 })));
+  minusCap.rotation.x = Math.PI / 2; wireGroup.add(minusCap);
+  var plusTag = sprite("＋", "#ff6b6b", 1.8, 0.9), minusTag = sprite("－", "#cfd8e3", 1.8, 0.9);
+  wireGroup.add(plusTag, minusTag);
+  fadeMats.push(plusTag.material, minusTag.material);
+  function placeBattery() {
+    var sign = -state.dir;
+    plusGroup.position.set(RET_X, 0, sign * 2.0); plusGroup.scale.z = sign;
+    minusCap.position.set(RET_X, 0, -sign * 2.0);
+    plusTag.position.set(RET_X, 1.9, sign * 2.2); minusTag.position.set(RET_X, 1.9, -sign * 2.2);
+  }
+  var loop = [V(0, -HALF), V(0, HALF), V(RET_X, HALF), V(RET_X, -HALF)];
+  var segLen = [], total = 0;
+  for (var i = 0; i < 4; i++) { segLen[i] = loop[i].distanceTo(loop[(i + 1) % 4]); total += segLen[i]; }
+  var dotMat = fm(new THREE.MeshBasicMaterial({ color: 0xffd84a }));
+  var dotGeo = new THREE.SphereGeometry(0.3, 12, 10);
+  var dots = [];
+  for (var j = 0; j < 40; j++) { var dm = new THREE.Mesh(dotGeo, dotMat); dm.userData.s = j * total / 40; wireGroup.add(dm); dots.push(dm); }
+  function placeDot(dot) {
+    var s = ((dot.userData.s % total) + total) % total;
+    for (var k = 0; k < 4; k++) {
+      if (s <= segLen[k]) {
+        var a = loop[k], b = loop[(k + 1) % 4];
+        dot.position.lerpVectors(a, b, s / segLen[k]);
+        dot.visible = state.power && !(k === 2 && Math.abs(dot.position.z) < 2.4);
+        return;
+      }
+      s -= segLen[k];
+    }
+  }
+  dots.forEach(placeDot);
+
+  // Field lines
+  var fieldGroup = new THREE.Group(); wireGroup.add(fieldGroup); fieldGroup.visible = false;
+  var tubeMat = new THREE.MeshBasicMaterial({ color: 0x52d3ff, transparent: true, opacity: 0.8, depthWrite: false });
+  var arrowMat = new THREE.MeshBasicMaterial({ color: 0x8fe6ff });
+  var arrowGeo = new THREE.ConeGeometry(0.3, 0.85, 14);
+  var fieldArrows = [];
+  function buildField(wireY) {
+    while (fieldGroup.children.length) { var ch = fieldGroup.children.pop(); if (ch.geometry && ch.geometry !== arrowGeo) ch.geometry.dispose(); }
+    fieldArrows.length = 0;
+    var rel = NEEDLE_Y - wireY, R0 = Math.abs(rel), radii = [R0, R0 + 2.2, R0 + 4.4];
+    [-7, 0, 7].forEach(function (z) {
+      radii.forEach(function (r, ri) {
+        var pts = [];
+        for (var a = 0; a < 96; a++) { var t = a / 96 * Math.PI * 2; pts.push(new THREE.Vector3(r * Math.cos(t), r * Math.sin(t), z)); }
+        fieldGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, 0.05, 6, true), tubeMat));
+        [[r, 0], [0, r], [-r, 0], [0, -r]].forEach(function (q) {
+          if (z === 0 && ri === 0 && q[0] === 0 && Math.abs(q[1] - rel) < 1e-6) return;
+          var ar = new THREE.Mesh(arrowGeo, arrowMat); ar.position.set(q[0], q[1], z); fieldGroup.add(ar); fieldArrows.push(ar);
+        });
+      });
+    });
+    updateArrows();
+  }
+  var tmpDir = new THREE.Vector3();
+  function updateArrows() {
+    fieldArrows.forEach(function (ar) {
+      tmpDir.set(-state.dir * ar.position.y, state.dir * ar.position.x, 0).normalize();
+      ar.quaternion.setFromUnitVectors(UP, tmpDir);
+    });
+  }
+  buildField(Y_ABOVE);
+
+  var C = new THREE.Vector3(0, NEEDLE_Y, 0);
+  var u = new THREE.Vector3(), w = new THREE.Vector3(), rv = new THREE.Vector3(), Bw = new THREE.Vector3();
+  function fieldAngle() {
+    var th = wireGroup.rotation.y;
+    u.set(Math.sin(th), 0, Math.cos(th));
+    w.subVectors(C, wireGroup.position);
+    rv.copy(w).addScaledVector(u, -w.dot(u));
+    var r2 = Math.max(rv.lengthSq(), 0.5);
+    Bw.set(0, 0, 0);
+    if (state.power) Bw.crossVectors(u, rv).multiplyScalar(state.dir * LEVEL_B[state.level - 1] * GAP / r2);
+    var Bx = Bw.x, Bz = Bw.z - EARTH;
+    return Math.atan2(-Bx, -Bz);
+  }
+
+  var trans = { active: false, t: 0, from: Y_ABOVE, to: Y_ABOVE, dur: 1.5 };
+  function setOpacity(op) { fadeMats.forEach(function (m) { m.opacity = op; m.transparent = op < 0.999; m.depthWrite = op >= 0.999; }); }
+  function moveWire(pos) {
+    if (trans.active || pos === state.pos) return;
+    state.pos = pos;
+    trans.active = true; trans.t = 0; trans.from = baseY; trans.to = pos === "above" ? Y_ABOVE : Y_BELOW;
+    renderUI();
+  }
+
+  var camTween = { active: false, t: 0, p0: new THREE.Vector3(), p1: new THREE.Vector3(), t0: new THREE.Vector3(), t1: new THREE.Vector3() };
+  function stageSize() { return { W: Math.max(1, stage.clientWidth), H: Math.max(1, stage.clientHeight) }; }
+  function viewPose(name) {
+    var sz = stageSize(), aspect = sz.W / sz.H;
+    var s = Math.max(1, Math.pow(1.3 / aspect, 0.85));
+    var target = new THREE.Vector3(0, 0.5, 0), pos;
+    if (name === "top") { target.set(0, 0, 0); pos = new THREE.Vector3(0, 40 * s, 0.001); }
+    else if (name === "along") {
+      var wy = state.pos === "above" ? Y_ABOVE : Y_BELOW;
+      target.set(0, (NEEDLE_Y + wy) / 2, 0);
+      pos = new THREE.Vector3(Math.sin(targetRot), 0, Math.cos(targetRot)).multiplyScalar(30 * s).add(target); pos.y += 1.5;
+    } else pos = new THREE.Vector3(17, 16, 24).multiplyScalar(s).add(target);
+    return { pos: pos, target: target };
+  }
+  function goView(name, instant) {
+    state.view = name;
+    var p = viewPose(name);
+    if (instant) { camera.position.copy(p.pos); controls.target.copy(p.target); controls.update(); }
+    else { camTween.p0.copy(camera.position); camTween.t0.copy(controls.target); camTween.p1.copy(p.pos); camTween.t1.copy(p.target); camTween.t = 0; camTween.active = true; }
+    renderUI();
+  }
+  controls.addEventListener("start", function () { camTween.active = false; });
+
+  function applyLayout() {
+    var sz = stageSize();
+    renderer.setSize(sz.W, sz.H);
+    camera.aspect = sz.W / sz.H;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", applyLayout);
+  if (window.ResizeObserver) new ResizeObserver(function () { applyLayout(); }).observe(stage);
+
+  function bearingText(b) {
+    b = Math.round(((b % 360) + 360) % 360) % 360;
+    var card = { 0: "北", 90: "東", 180: "南", 270: "西" };
+    if (card[b] !== undefined) return { exact: true, to: card[b], from: card[(b + 180) % 360] };
+    var t;
+    if (b < 90) t = "北偏東 " + b + "°"; else if (b < 180) t = "南偏東 " + (180 - b) + "°";
+    else if (b < 270) t = "南偏西 " + (b - 180) + "°"; else t = "北偏西 " + (360 - b) + "°";
+    return { exact: false, text: t };
+  }
+  function currentText() {
+    var fx = state.dir * Math.sin(targetRot), fz = state.dir * Math.cos(targetRot);
+    var bt = bearingText(Math.atan2(fx, -fz) * 180 / Math.PI);
+    return bt.exact ? ("由" + bt.from + "往" + bt.to) : ("往" + bt.text);
+  }
+  function renderUI() {
+    var pp = $("powerPill"), pb = $("powerBtn");
+    pp.textContent = state.power ? "通電中" : "已斷電";
+    pp.className = "pill " + (state.power ? "on" : "off");
+    pb.textContent = state.power ? "關閉電源" : "打開電源";
+    pb.className = "btn " + (state.power ? "power-on" : "power-off");
+    var ct = currentText();
+    var cp = $("currentPill");
+    cp.textContent = ct; cp.className = "pill " + (state.power ? "cur" : "off");
+    $("hudCur").textContent = (state.power ? "電流：" : "斷電（接線：") + ct + (state.power ? "" : "）");
+    $("hudPos").textContent = trans.active ? "導線移動中…" : (state.pos === "above" ? "導線在指北針上方" : "導線在指北針下方");
+    $("posAbove").setAttribute("aria-pressed", String(state.pos === "above"));
+    $("posBelow").setAttribute("aria-pressed", String(state.pos === "below"));
+    var d = state.deg;
+    $("anglePill").textContent = d === 0 ? "南北向" : (Math.abs(d) === 90 ? "東西向" : (d > 0 ? "北偏東 " + d + "°" : "北偏西 " + (-d) + "°"));
+    $("fieldSwitch").setAttribute("aria-checked", String(state.field));
+    $("legend").hidden = !state.field;
+    $("fieldNote").textContent = !state.power ? "沒有電流，就沒有電流的磁場。先打開電源吧！"
+      : (state.field ? "藍色箭頭排成一圈圈，環繞著導線。" : "先觀察指北針怎麼轉，再打開磁力線找原因。");
+    document.querySelectorAll("[data-view]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === state.view)); });
+    var lp = $("levelPill");
+    lp.textContent = LEVEL_NAME[state.level - 1]; lp.className = "pill " + (state.power ? "cur" : "off");
+    placeBattery(); updateArrows();
+    notify();
+  }
+  function snapshot() {
+    return { power: state.power, dir: state.dir, pos: state.pos, deg: state.deg, field: state.field, view: state.view, level: state.level, moving: trans.active };
+  }
+  function notify() { var s = snapshot(); listeners.forEach(function (fn) { fn(s); }); }
+
+  $("powerBtn").addEventListener("click", function () { state.power = !state.power; dots.forEach(placeDot); renderUI(); });
+  $("reverseBtn").addEventListener("click", function () { state.dir *= -1; renderUI(); });
+  $("posAbove").addEventListener("click", function () { moveWire("above"); });
+  $("posBelow").addEventListener("click", function () { moveWire("below"); });
+  $("angle").addEventListener("input", function (e) { state.deg = parseInt(e.target.value, 10) || 0; targetRot = -state.deg * Math.PI / 180; renderUI(); });
+  $("fieldSwitch").addEventListener("click", function () { state.field = !state.field; renderUI(); });
+  $("level").addEventListener("input", function (e) { state.level = Math.min(5, Math.max(1, parseInt(e.target.value, 10) || 4)); renderUI(); });
+  document.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { goView(b.getAttribute("data-view"), false); }); });
+
+  var lastReadout = "";
+  function updateReadout(target) {
+    var txt, deg = Math.round(Math.abs(target) * 180 / Math.PI);
+    if (!state.power) txt = "沒有電流：指北針指向北方";
+    else if (trans.active) txt = "導線移動中…";
+    else if (deg === 0) txt = "指北針沒有偏轉";
+    else if (deg >= 179) txt = "指北針轉向南方";
+    else txt = "指北針偏" + (target > 0 ? "西" : "東") + "約 " + deg + "°";
+    if (txt !== lastReadout) { $("readout").textContent = txt; lastReadout = txt; }
+  }
+
+  var needleAngle = 0, needleVel = 0, clock = new THREE.Clock();
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+  function frame() {
+    requestAnimationFrame(frame);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    wireGroup.rotation.y += (targetRot - wireGroup.rotation.y) * (1 - Math.exp(-6 * dt));
+    var lateral = 0;
+    if (trans.active) {
+      trans.t = Math.min(1, trans.t + dt / trans.dur);
+      var e = smooth(trans.t), bump = Math.sin(Math.PI * trans.t);
+      baseY = trans.from + (trans.to - trans.from) * e;
+      lateral = 7 * bump; setOpacity(1 - 0.6 * bump);
+      if (trans.t >= 1) {
+        trans.active = false; baseY = trans.to; setOpacity(1); buildField(baseY);
+        if (state.view === "along") goView("along", false); else renderUI();
+      }
+    }
+    var th = wireGroup.rotation.y;
+    wireGroup.position.set(lateral * Math.cos(th), baseY, -lateral * Math.sin(th));
+    if (state.power) dots.forEach(function (d) { d.userData.s += LEVEL_SPEED[state.level - 1] * dt * state.dir; placeDot(d); });
+    var target = fieldAngle();
+    var diff = wrap(target - needleAngle);
+    var torque = 28 * (Math.abs(diff) < Math.PI / 2 ? Math.sin(diff) : (diff >= 0 ? 1 : -1));
+    needleVel += (torque - 6.5 * needleVel) * dt;
+    needleAngle = wrap(needleAngle + needleVel * dt);
+    needle.rotation.y = needleAngle;
+    var showField = state.power && state.field && !trans.active;
+    fieldGroup.visible = showField; resultArrow.visible = showField; resultArrow.rotation.y = target;
+    updateReadout(target);
+    if (camTween.active) {
+      camTween.t = Math.min(1, camTween.t + dt / 0.9);
+      var ce = smooth(camTween.t);
+      camera.position.lerpVectors(camTween.p0, camTween.p1, ce);
+      controls.target.lerpVectors(camTween.t0, camTween.t1, ce);
+      if (camTween.t >= 1) camTween.active = false;
+    }
+    controls.update();
+    if (visible) renderer.render(scene, camera);
+  }
+
+  // 關卡用：直接設定實驗狀態（導線位置立即到位，不跑換位動畫）
+  function set(c) {
+    if ("power" in c) state.power = !!c.power;
+    if ("dir" in c) state.dir = c.dir;
+    if ("deg" in c) { state.deg = c.deg; targetRot = -c.deg * Math.PI / 180; $("angle").value = c.deg; if (c.instant) wireGroup.rotation.y = targetRot; }
+    if ("level" in c) { state.level = c.level; $("level").value = c.level; }
+    if ("field" in c) state.field = !!c.field;
+    if ("pos" in c && (c.pos !== state.pos || trans.active)) {
+      state.pos = c.pos; trans.active = false;
+      baseY = c.pos === "above" ? Y_ABOVE : Y_BELOW; setOpacity(1); buildField(baseY);
+    }
+    dots.forEach(placeDot);
+    if ("view" in c) goView(c.view, false); else renderUI();
+  }
+  function reset() { set({ power: true, dir: -1, pos: "above", deg: 0, level: 4, field: false, view: "oblique", instant: true }); }
+
+  renderUI(); applyLayout(); goView("oblique", true); frame();
+  return {
+    get: snapshot, set: set, reset: reset,
+    onChange: function (fn) { listeners.push(fn); },
+    setVisible: function (v) { visible = v; if (v) { applyLayout(); requestAnimationFrame(applyLayout); } },
+    showControls: function (keys) { document.querySelectorAll("[data-ctl]").forEach(function (el) { el.hidden = keys.indexOf(el.getAttribute("data-ctl")) < 0; }); }
+  };
+})();
+
+/* =====================================================================
+   B. 闖關內容
+   ===================================================================== */
+// 南北向：上方＋南→北 偏西；上方＋北→南 偏東；下方＋南→北 偏東；下方＋北→南 偏西（與 3D 模擬一致）
+const L1 = [
+  { q: '平常沒有通電時，指北針為什麼會指向南北方向？',
+    opts: ['地球本身就像一個大磁鐵，吸引指北針的指針', '因為北方比較冷，指針會往冷的方向轉', '指北針裡面有電池在推動指針'], a: 0,
+    why: '地球本身就像一個大的長條形磁鐵，指北針的指針是一根小磁鐵，所以會被地球的磁性拉成南北方向。' },
+  { q: '1820 年，是哪一位科學家發現「通電的電線靠近指北針時，指針會偏轉」？',
+    opts: ['奧斯特', '愛迪生', '牛頓'], a: 0,
+    why: '丹麥科學家奧斯特在上課示範時意外發現：電線一通電，旁邊的指北針就轉向了。' },
+  { q: '奧斯特的發現告訴我們什麼？',
+    opts: ['電流能產生磁性（電生磁）', '電線本身就是一塊磁鐵，不通電也有磁性', '指北針壞掉了'], a: 0,
+    why: '電線沒通電時指針不動，通電才偏轉，表示是「電流」產生了磁性，這就是電生磁。' },
+  { q: '課本的實驗不接小燈泡，電線直接接到電池正負極。做實驗時要注意什麼？',
+    opts: ['這是短路，電線很快會發燙，每次通電幾秒、觀察完就要斷電', '可以一直通電，越久越好觀察', '要把電線捏緊，才看得清楚'], a: 0,
+    why: '不接燈泡直接連接電池兩極會形成短路，電流很大、電線會發燙，也很耗電。每次只通電 3～5 秒，拍完照立刻斷電。' },
+  { q: '指北針的指針本身是什麼？',
+    opts: ['一根可以轉動的小磁鐵，N 極會指向北方', '一根普通的塑膠指針', '一根會導電的電線'], a: 0,
+    why: '指針是小磁鐵，會「同極相斥、異極相吸」。所以只要附近的磁場方向改變，指針就會跟著轉。' }
+];
+
+const L2 = [
+  { title: '任務 1｜對照組 A：電線在上方',
+    intro: '照著學習單的對照組 A，把實驗設定好。設定都打勾後，觀察指北針的紅色 N 極。',
+    conds: [
+      ['打開電源', (s) => s.power],
+      ['導線南北向擺放', (s) => s.deg === 0],
+      ['電流由南往北', (s) => s.deg === 0 && s.dir === -1],
+      ['導線在指北針上方', (s) => s.pos === 'above' && !s.moving]
+    ],
+    q: '通電瞬間，指北針的 N 極往哪邊偏？', opts: ['偏西', '偏東', '不偏轉'], a: 0,
+    why: '電線在上方、電流由南往北時，N 極偏西。把這個結果當作「基準」，接下來改變一個條件來比較。' },
+  { title: '任務 2｜實驗組 B：改放下方',
+    intro: '電流方向維持由南往北，只把導線換到指北針下方。',
+    conds: [
+      ['打開電源', (s) => s.power],
+      ['導線南北向擺放', (s) => s.deg === 0],
+      ['電流由南往北', (s) => s.deg === 0 && s.dir === -1],
+      ['導線在指北針下方', (s) => s.pos === 'below' && !s.moving]
+    ],
+    q: '這次 N 極往哪邊偏？和對照組 A 相比呢？', opts: ['偏東，和 A 相反', '偏西，和 A 相同', '不偏轉'], a: 0,
+    why: '只改變電線位置（上方→下方），偏轉方向就相反了。這和長條形磁鐵「永遠吸向同一邊」不一樣！' },
+  { title: '任務 3｜實驗組 C：電池反接',
+    intro: '導線放回上方，按「電池反接」讓電流改成由北往南。',
+    conds: [
+      ['打開電源', (s) => s.power],
+      ['導線南北向擺放', (s) => s.deg === 0],
+      ['電流由北往南', (s) => s.deg === 0 && s.dir === 1],
+      ['導線在指北針上方', (s) => s.pos === 'above' && !s.moving]
+    ],
+    q: '電流反向後，N 極往哪邊偏？', opts: ['偏東，和 A 相反', '偏西，和 A 相同', '不偏轉'], a: 0,
+    why: '只改變電流方向，偏轉方向也相反。所以電流的磁場方向，會隨「電線位置」和「電流方向」改變。' },
+  { title: '任務 4｜找出原因：看磁力線',
+    intro: '打開「顯示磁力線」，再把視角切到「順著導線」，從導線的一端看過去。',
+    conds: [
+      ['打開電源', (s) => s.power],
+      ['顯示磁力線', (s) => s.field],
+      ['視角：順著導線', (s) => s.view === 'along']
+    ],
+    q: '藍色的磁力線在導線周圍排成什麼形狀？', opts: ['一圈一圈環繞著導線', '集中在電線的頭尾兩端', '一條直線，和導線平行'], a: 0,
+    why: '磁力線繞著導線轉圈圈。圓圈在導線上方和下方的箭頭方向相反，所以指北針放在導線下方或上方，偏轉方向一定相反。' },
+  { title: '任務 5｜電流大小',
+    intro: '導線南北向、通電，先記下現在偏轉的角度（畫面上方橘色字），再把「電流大小」調到「很小」。',
+    conds: [
+      ['打開電源', (s) => s.power],
+      ['導線南北向擺放', (s) => s.deg === 0],
+      ['電流大小：很小', (s) => s.level === 1]
+    ],
+    q: '電流變小以後，指北針偏轉的角度有什麼變化？', opts: ['變小了', '變大了', '完全一樣'], a: 0,
+    why: '電流越小，產生的磁場越弱，偏轉角度越小（很小約 22°，大約 76°）。電流越大，磁力越強。' },
+  { title: '任務 6｜東西向挑戰',
+    intro: '把「導線擺放方向」轉到東西向（拉到最左或最右），導線放在上方並通電。',
+    conds: [
+      ['打開電源', (s) => s.power],
+      ['導線東西向擺放', (s) => Math.abs(s.deg) === 90],
+      ['導線在指北針上方', (s) => s.pos === 'above' && !s.moving]
+    ],
+    q: '導線改成東西向以後，指北針還會往東或往西偏嗎？', opts: ['不會往東西偏，指針沿著南北方向', '還是往西偏', '變成往東偏'], a: 0,
+    why: '東西向的導線在指北針那裡產生的磁場是「南北方向」的。和地球磁場同方向時指針仍指北；方向相反又夠強時，指針會轉到指南。導線還是有磁場，只是不會讓指針往東西偏。可以打開磁力線看橘色箭頭驗證！' }
+];
+
+// 第 3 關回合：dir 與 deg 決定電流方向（deg 0：dir -1 南→北、dir 1 北→南；deg 90：dir -1 往東、dir 1 往西）
+function makeL3Rounds() {
+  const ns = [];
+  ['above', 'below'].forEach((pos) => [-1, 1].forEach((dir) => { ns.push({ pos, dir, deg: 0 }); ns.push({ pos, dir, deg: 0 }); }));
+  const ew = [{ pos: 'above', dir: -1, deg: 90 }, { pos: 'below', dir: 1, deg: 90 }];
+  return shuffle(ns.concat(ew));
+}
+function l3Answer(r) {
+  if (r.deg !== 0) return '不偏';
+  const sn = r.dir === -1;
+  return (r.pos === 'above') === sn ? '偏西' : '偏東';
+}
+function l3Desc(r) {
+  const cur = r.deg === 0 ? (r.dir === -1 ? '由南往北' : '由北往南') : (r.dir === -1 ? '由西往東' : '由東往西');
+  return { pos: r.pos === 'above' ? '上方' : '下方', way: r.deg === 0 ? '南北向' : '東西向', cur };
+}
+
+const L4 = [
+  { q: '隔壁班小翔說：「通電的電線就像長條形磁鐵，不管放上方還是下方，永遠把指北針吸往同一邊。」哪一個實驗證據可以反駁他？',
+    opts: ['電流方向相同時，電線從上方換到下方，指針偏轉方向相反', '電線通電後指針會轉動', '斷電後指針會回到指北'], a: 0,
+    why: '只改變上下位置，偏轉方向就相反，表示電線的磁場不是固定吸往同一邊。' },
+  { q: '南北向的電線放在指北針上方，通電後 N 極向東偏。位置不變、只把電池反接，N 極會往哪偏？',
+    opts: ['向西偏', '還是向東偏', '不會偏轉'], a: 0,
+    why: '電流方向相反，電流的磁場方向也相反，所以偏轉換到另一邊。' },
+  { q: '南北向的電線在指北針上方時 N 極向東偏。電流方向不變，把電線改放到指北針下方，N 極會往哪偏？',
+    opts: ['向西偏', '還是向東偏', '不會偏轉'], a: 0,
+    why: '磁力線繞著導線轉圈，上方和下方的磁場方向相反，所以偏轉也相反。' },
+  { q: '如果「同時」把電線換到下方、又把電池反接，和原本（上方、正接時向東偏）相比，N 極會往哪偏？',
+    opts: ['還是向東偏', '向西偏', '不會偏轉'], a: 0,
+    why: '換位置會反一次、換電流方向又反一次，兩次相反抵消，所以又回到向東偏。' },
+  { q: '打開 3D 模擬的磁力線，直電線周圍的磁力線是什麼樣子？',
+    opts: ['一圈一圈環繞著直電線（同心圓）', '從電線的一端出發，跑到另一端', '只出現在電池旁邊'], a: 0,
+    why: '直電線的磁場是一圈圈環繞導線的圓，所以叫「環形磁場」。' },
+  { q: '右手定則：右手大拇指指向電流方向，四指彎曲的方向代表什麼？',
+    opts: ['導線周圍磁場（磁力線）的方向', '電池正極的位置', '指北針 S 極的方向'], a: 0,
+    why: '大拇指＝電流方向，四指彎曲＝磁力線環繞的方向。' },
+  { q: '電線的位置和方向都不變，只把電流變大，指北針會怎樣？',
+    opts: ['偏轉的角度變大', '偏轉的角度變小', '偏轉方向相反'], a: 0,
+    why: '電流越大，產生的磁場越強，指針偏得越多；但偏轉方向不會因此改變。' },
+  { q: '有同學說：「東西向的電線通電後，看不出指針往東西偏，所以電線周圍沒有磁場。」你同意嗎？',
+    opts: ['不同意，電線仍有磁場，只是在指針那裡的磁場是南北方向', '同意，東西向的電線不會產生磁場', '同意，因為電流太小'], a: 0,
+    why: '只要有電流就有磁場。東西向導線在指針處的磁場沿南北方向，和指針原本的方向一樣（或相反），所以看不出往東西偏。' },
+  { q: '關掉電源以後，指北針會怎樣？',
+    opts: ['回到指向北方，因為只剩地球的磁場', '停在偏轉後的位置不動', '一直轉個不停'], a: 0,
+    why: '沒有電流就沒有電流的磁場，指針只受地球磁場影響，回到南北方向。' },
+  { q: '做實驗時，為什麼要先把電線沿「南北方向」對齊指北針，再通電？',
+    opts: ['這時電線的磁場在指針處是東西方向，偏轉最明顯、也方便比較', '因為電線只能放南北向，不然會斷掉', '這樣電流才流得過去'], a: 0,
+    why: '南北向電線的磁場在指針處和地球磁場垂直，指針偏轉最明顯。每組都用同樣擺法（控制變因），結果才能互相比較。' }
+];
+const PASS = { l3: 80, l4: 8 };
+
+/* =====================================================================
+   C. 紀錄存放（和仿生偵探相同的三種模式）
+   1. 由 Apps Script 網址開啟：google.script.run
+   2. 由 GitHub Pages 開啟：fetch 呼叫 Apps Script 網頁應用程式
+   3. 其他（本機檔案、預覽）：只存在這台裝置
+   ===================================================================== */
+const GAS_URL = '';
+const Store = (() => {
+  const gs = (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : null;
+  const remote = !gs && GAS_URL && /(^|\.)github\.io$/.test(location.hostname);
+  const call = (fn, arg) => new Promise((res, rej) => gs.withSuccessHandler(res).withFailureHandler(rej)[fn](arg));
+  const postOnce = (action, data) => fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action, data }) })
+    .then((r) => r.json()).then((j) => { if (!j || !j.ok) throw new Error('save failed'); return j.result; });
+  const post = (action, data) => postOnce(action, data)
+    .catch(() => new Promise((res) => setTimeout(res, 2000)).then(() => postOnce(action, data)));
+  const LKEY = 'oq-local-records', BKEY = 'oq-local-board';
+  const lget = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
+  const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  return {
+    mode: (gs || remote) ? 'cloud' : 'local',
+    log(ev) {
+      if (gs) return call('logEvent', ev);
+      if (remote) return post('log', ev);
+      const a = lget(LKEY); a.push(ev); lset(LKEY, a.slice(-500)); return Promise.resolve(true);
+    },
+    pass(entry) {
+      if (gs) return call('submitPass', entry);
+      if (remote) return post('pass', entry);
+      const a = lget(BKEY);
+      const i = a.findIndex((r) => r.cls === entry.cls && r.name === entry.name);
+      if (i < 0) a.push(entry); else if (entry.total > a[i].total) a[i] = entry;
+      lset(BKEY, a); return Promise.resolve(true);
+    },
+    board() {
+      if (gs) return call('getLeaderboard');
+      if (remote) return fetch(GAS_URL + '?action=board').then((r) => r.json()).then((j) => j.result || []);
+      return Promise.resolve(lget(BKEY));
+    }
+  };
+})();
+
+/* =====================================================================
+   D. 共用工具
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+let toastTimer = null;
+function showToast(msg, type) {
+  const t = $('toast'); t.className = 'toast ' + (type || 'info'); $('toastMsg').textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+}
+$('toastClose').onclick = () => { $('toast').hidden = true; };
+function celebrate() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = $('confetti'), g = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const colors = ['#ffd84a', '#d68d52', '#52d3ff', '#34c486', '#f05252'];
+  const ps = Array.from({ length: 140 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * 0.5, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 3, r: 4 + Math.random() * 5, c: colors[Math.floor(Math.random() * colors.length)], a: Math.random() * 6 }));
+  const end = performance.now() + 3200;
+  (function tick(now) {
+    g.clearRect(0, 0, c.width, c.height);
+    if (now > end) return;
+    ps.forEach((p) => { p.x += p.vx; p.y += p.vy; p.a += 0.1; g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); g.restore(); });
+    requestAnimationFrame(tick);
+  })(performance.now());
+}
+// 選項按鈕組：回傳容器；onPick(index, button)
+function optionList(opts, order, onPick) {
+  const box = el('div', 'opts');
+  order.forEach((oi, k) => {
+    const b = el('button', 'opt'); b.type = 'button';
+    b.appendChild(el('span', 'tag', 'ABC'[k] || String(k + 1)));
+    b.appendChild(el('span', null, opts[oi]));
+    b.onclick = () => onPick(oi, b, box);
+    box.appendChild(b);
+  });
+  return box;
+}
+function feedback(ok, title, text) {
+  const f = el('div', 'fb ' + (ok ? 'good' : 'bad'));
+  f.appendChild(el('strong', null, title));
+  f.appendChild(el('span', null, text));
+  return f;
+}
+
+/* =====================================================================
+   E. 學生報到、進度與紀錄
+   ===================================================================== */
+let player = null;
+let progress = freshProgress();
+function freshProgress() { return { l1: { best: null, done: false }, l2: { best: null, done: false }, l3: { best: null }, l4: { best: null }, passedTotal: 0 }; }
+const progressKey = () => `oq-progress::${player.cls}::${player.name}`;
+function loadProgress() {
+  progress = freshProgress();
+  if (!player || player.demo) return;
+  try { const s = JSON.parse(localStorage.getItem(progressKey()) || 'null'); if (s) progress = Object.assign(freshProgress(), s); } catch (e) {}
+}
+function saveProgress() {
+  if (player && !player.demo) { try { localStorage.setItem(progressKey(), JSON.stringify(progress)); } catch (e) {} }
+  renderTabs();
+}
+function recordEvent(activity, score, max, detail) {
+  if (!player || player.demo) return;
+  Store.log({ cls: player.cls, name: player.name, activity, score, max, detail, clientTime: new Date().toISOString() })
+    .catch(() => showToast('紀錄暫時沒有送出（網路可能不穩），請告訴老師。', 'warn'));
+}
+function levelInfo() {
+  const p = progress;
+  return [
+    { key: 'l1', name: '第 1 關・奧斯特的發現', rule: '5 題全部完成', now: p.l1.best == null ? '尚未完成' : `最佳 ${p.l1.best} 分`, pass: !!p.l1.done, pts: p.l1.best || 0, max: 30 },
+    { key: 'l2', name: '第 2 關・實驗任務', rule: '完成 6 個 3D 實驗任務', now: p.l2.best == null ? '尚未完成' : `最佳 ${p.l2.best} 分`, pass: !!p.l2.done, pts: p.l2.best || 0, max: 60 },
+    { key: 'l3', name: '第 3 關・預測大挑戰', rule: `得到 ${PASS.l3} 分以上`, now: p.l3.best == null ? '尚未挑戰' : `最佳 ${p.l3.best} 分`, pass: (p.l3.best || 0) >= PASS.l3, pts: p.l3.best || 0, max: 100 },
+    { key: 'l4', name: '第 4 關・論證測驗', rule: `答對 ${PASS.l4} 題以上`, now: p.l4.best == null ? '尚未挑戰' : `最佳 ${p.l4.best} / ${L4.length} 題`, pass: (p.l4.best || 0) >= PASS.l4, pts: (p.l4.best || 0) * 10, max: 100 }
+  ];
+}
+const totalScore = () => levelInfo().reduce((t, l) => t + l.pts, 0);
+function checkAllPassed() {
+  renderTabs();
+  if (!player || player.demo) return;
+  const levels = levelInfo();
+  if (!levels.every((l) => l.pass)) return;
+  const total = totalScore();
+  if (total <= (progress.passedTotal || 0)) return;
+  const first = !progress.passedTotal;
+  progress.passedTotal = total;
+  saveProgress();
+  Store.pass({ cls: player.cls, name: player.name, total, detail: levels.map((l) => `${l.name.split('・')[1]}${l.pts}`).join('、'), clientTime: new Date().toISOString() })
+    .then(() => { if (currentStage === 'board') loadLeaderboard(); })
+    .catch(() => showToast('過關榜暫時沒有更新（網路可能不穩），請告訴老師。', 'warn'));
+  recordEvent(first ? '全部過關' : '刷新過關總分', total, 290, '登上過關榜');
+  showToast(first ? `🎉 恭喜 ${player.name} 四關全破！總分 ${total} 分，已登上過關榜！` : `總分刷新為 ${total} 分，過關榜已更新！`, 'success');
+  celebrate();
+}
+function renderTabs() {
+  levelInfo().forEach((l) => {
+    const tab = document.querySelector(`.tab[data-stage="${l.key}"]`);
+    tab.classList.toggle('passed', l.pass);
+    const note = $('tabNote-' + l.key);
+    if (l.pass) note.textContent = `✅ 已過關・${l.pts} 分`;
+  });
+}
+
+function updatePlayerChip() {
+  $('playerChip').hidden = !player;
+  if (!player) return;
+  $('playerLabel').textContent = player.demo ? '老師示範模式' : `${player.cls} ${player.name}`;
+  $('storeMode').textContent = player.demo ? '不記錄' : (Store.mode === 'cloud' ? '紀錄已連線' : '預覽模式');
+}
+function openLogin() { $('loginOverlay').hidden = false; setTimeout(() => $('loginName').focus(), 50); }
+function setPlayer(p) {
+  player = p;
+  if (!p.demo) { try { localStorage.setItem('oq-player', JSON.stringify(p)); } catch (e) {} }
+  loadProgress();
+  $('loginOverlay').hidden = true;
+  updatePlayerChip();
+  renderTabs();
+  switchStage(currentStage || 'l1', true);
+  if (!p.demo) recordEvent('報到', null, null, Store.mode === 'cloud' ? '' : '預覽模式');
+}
+function initPlayer() {
+  const other = $('clsOtherText');
+  document.querySelectorAll('input[name="cls"]').forEach((r) => r.addEventListener('change', () => { other.hidden = !$('clsOther').checked; if (!other.hidden) other.focus(); }));
+  $('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const err = $('loginErr');
+    const pick = document.querySelector('input[name="cls"]:checked').value;
+    const cls = pick === '其他' ? other.value.trim() : pick;
+    const name = $('loginName').value.trim().replace(/\s+/g, '');
+    if (!cls) { err.textContent = '請輸入你的班級。'; err.hidden = false; return; }
+    if (!name) { err.textContent = '請輸入你的姓名。'; err.hidden = false; return; }
+    err.hidden = true;
+    setPlayer({ cls: cls.slice(0, 10), name: name.slice(0, 12) });
+  });
+  $('demoBtn').onclick = () => setPlayer({ cls: '示範', name: '老師', demo: true });
+  $('switchBtn').onclick = openLogin;
+  try {
+    const saved = JSON.parse(localStorage.getItem('oq-player') || 'null');
+    if (saved && saved.cls && saved.name) { player = saved; loadProgress(); updatePlayerChip(); return; }
+  } catch (e) {}
+  openLogin();
+}
+
+/* =====================================================================
+   F. 關卡畫面
+   ===================================================================== */
+let currentStage = null;
+let simHook = null;            // 第 2 關用：實驗狀態改變時更新任務打勾
+Sim.onChange((s) => { if (simHook) simHook(s); });
+
+function switchStage(name, fromHash) {
+  const valid = ['l1', 'l2', 'l3', 'l4', 'board', 'lab'];
+  if (!valid.includes(name)) name = 'l1';
+  currentStage = name;
+  if (!fromHash && location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-current', t.dataset.stage === name ? 'page' : 'false'));
+  const simMode = ['l2', 'l3', 'lab'].includes(name);
+  $('app').dataset.mode = simMode ? 'sim' : 'page';
+  Sim.setVisible(simMode);
+  simHook = null;
+  $('missionBox').innerHTML = '';
+  $('pageInner').innerHTML = '';
+  $('pageInner').className = 'page-inner' + (name === 'board' ? ' wide' : '');
+  $('page').scrollTop = 0; $('app').scrollTop = 0; $('side').scrollTop = 0;
+  ({ l1: startL1, l2: startL2, l3: startL3, l4: startL4, board: renderBoard, lab: renderLab })[name]();
+}
+
+/* ---------- 自由實驗室 ---------- */
+function renderLab() {
+  Sim.showControls(['power', 'dir', 'pos', 'angle', 'field', 'view', 'level']);
+  $('ctlTitle').textContent = '實驗操作';
+  const c = el('section', 'card');
+  c.appendChild(el('span', 'kicker', '自由實驗室'));
+  c.appendChild(el('h2', null, '觀察重點'));
+  const ol = el('ol', 'small'); ol.style.margin = '0'; ol.style.paddingLeft = '1.3em';
+  ['通電後，指北針的紅色 N 極轉向哪一邊？', '把電流方向反過來，指北針會怎樣？', '導線從指北針上方換到下方，偏轉方向有什麼不同？', '打開磁力線，看看橘色箭頭和指北針是不是指向同一邊。']
+    .forEach((t) => ol.appendChild(el('li', null, t)));
+  c.appendChild(ol);
+  c.appendChild(el('p', 'small', '這裡不計分，可以隨意操作。準備好了就到上方的關卡挑戰！'));
+  $('missionBox').appendChild(c);
+}
+
+/* ---------- 第 1 關：奧斯特的發現 ---------- */
+function startL1() {
+  const st = { i: 0, first: 0, wrong: [], tried: false };
+  const order = L1.map(() => shuffle([0, 1, 2]));
+  const root = $('pageInner');
+  const hero = el('section', 'hero');
+  hero.appendChild(el('span', 'kicker', '第 1 關・暖身'));
+  hero.appendChild(el('h2', null, '奧斯特的意外發現'));
+  hero.appendChild(el('p', null, '1820 年，奧斯特發現通電的電線會讓旁邊的指北針轉向。先用 5 題暖身，答錯可以再選一次；第一次就答對的題目每題 6 分。'));
+  root.appendChild(hero);
+  const box = el('section', 'card qcard'); root.appendChild(box);
+  function render() {
+    box.innerHTML = '';
+    if (st.i >= L1.length) return finish();
+    const item = L1[st.i];
+    const dots = el('div', 'dots'); L1.forEach((_, k) => dots.appendChild(el('i', k < st.i ? 'ok' : k === st.i ? 'now' : '')));
+    box.appendChild(dots);
+    box.appendChild(el('span', 'kicker', `第 ${st.i + 1} / ${L1.length} 題`));
+    box.appendChild(el('h2', null, item.q));
+    const fbBox = el('div');
+    st.tried = false;
+    const list = optionList(item.opts, order[st.i], (oi, b, lb) => {
+      if (oi === item.a) {
+        b.classList.add('right'); lb.classList.add('locked');
+        lb.querySelectorAll('.opt').forEach((x) => { x.disabled = true; });
+        if (!st.tried) st.first++;
+        fbBox.innerHTML = ''; fbBox.appendChild(feedback(true, st.tried ? '答對了！' : '第一次就答對！+6 分', item.why));
+        const next = el('button', 'btn primary', st.i === L1.length - 1 ? '完成第 1 關 →' : '下一題 →'); next.type = 'button';
+        next.onclick = () => { st.i++; render(); };
+        fbBox.appendChild(el('div', 'row-btns')).appendChild(next);
+        next.focus();
+      } else {
+        b.classList.add('wrong'); b.disabled = true;
+        if (!st.tried) { st.tried = true; st.wrong.push(`Q${st.i + 1}「${item.q.slice(0, 14)}…」選了「${item.opts[oi]}」`); }
+        fbBox.innerHTML = ''; fbBox.appendChild(feedback(false, '再想想看！', '提示：' + item.why.split('，')[0] + '。再選一次。'));
+      }
+    });
+    box.appendChild(list); box.appendChild(fbBox);
+  }
+  function finish() {
+    const score = st.first * 6;
+    const improved = progress.l1.best == null || score > progress.l1.best;
+    progress.l1.done = true;
+    if (improved) progress.l1.best = score;
+    saveProgress();
+    recordEvent('第1關 奧斯特的發現', score, 30, `第一次就答對 ${st.first}/${L1.length} 題；答錯：${st.wrong.join('；') || '無'}`);
+    box.appendChild(el('span', 'kicker', '第 1 關完成'));
+    box.appendChild(el('h2', null, `✅ 過關！本次 ${score} 分（第一次就答對 ${st.first} / ${L1.length} 題）`));
+    box.appendChild(el('p', 'small', improved ? '已記錄你的最佳分數。' : `你的最佳紀錄是 ${progress.l1.best} 分。`));
+    const row = el('div', 'row-btns');
+    const go = el('button', 'btn primary', '前往第 2 關：實驗任務 →'); go.onclick = () => switchStage('l2');
+    const again = el('button', 'btn secondary', '再玩一次'); again.onclick = () => switchStage('l1');
+    row.append(go, again); box.appendChild(row);
+    showToast(`第 1 關過關！${score} 分`, 'success');
+    checkAllPassed();
+  }
+  render();
+}
+
+/* ---------- 第 2 關：實驗任務 ---------- */
+function startL2() {
+  Sim.reset();
+  Sim.showControls(['power', 'dir', 'pos', 'angle', 'field', 'view', 'level']);
+  $('ctlTitle').textContent = '實驗操作（照任務設定）';
+  const st = { i: 0, first: 0, wrong: [], tried: false, answered: false };
+  const order = L2.map(() => shuffle([0, 1, 2]));
+  const box = el('section', 'card mission');
+  $('missionBox').appendChild(box);
+  let condEls = [], list = null;
+  function lockOpts(locked) {
+    if (!list) return;
+    list.querySelectorAll('.opt').forEach((b) => { if (!b.classList.contains('wrong')) b.disabled = locked || st.answered; });
+  }
+  function check(s) {
+    if (st.i >= L2.length) return;
+    const m = L2[st.i];
+    let all = true;
+    m.conds.forEach((c, k) => {
+      const ok = c[1](s); if (!ok) all = false;
+      condEls[k].classList.toggle('ok', ok);
+      condEls[k].querySelector('.mk').textContent = ok ? '✅' : '⬜';
+    });
+    $('l2wait').hidden = all || st.answered;
+    lockOpts(!all);
+  }
+  function render() {
+    box.innerHTML = '';
+    if (st.i >= L2.length) return finish();
+    const m = L2[st.i];
+    st.tried = false; st.answered = false;
+    const dots = el('div', 'dots'); L2.forEach((_, k) => dots.appendChild(el('i', k < st.i ? 'ok' : k === st.i ? 'now' : '')));
+    box.appendChild(dots);
+    box.appendChild(el('span', 'kicker', `第 2 關・${st.i + 1} / ${L2.length}`));
+    box.appendChild(el('h2', null, m.title));
+    box.appendChild(el('p', 'small', m.intro));
+    const ul = el('ul', 'conds');
+    condEls = m.conds.map((c) => { const li = el('li'); li.appendChild(el('span', 'mk', '⬜')); li.appendChild(el('span', null, c[0])); ul.appendChild(li); return li; });
+    box.appendChild(ul);
+    box.appendChild(el('h2', null, '❓ ' + m.q));
+    const wait = el('p', 'small', '⬆ 先用下面的實驗操作把設定都打勾，才能作答。'); wait.id = 'l2wait'; box.appendChild(wait);
+    const fbBox = el('div');
+    list = optionList(m.opts, order[st.i], (oi, b, lb) => {
+      if (oi === m.a) {
+        st.answered = true;
+        b.classList.add('right'); lb.classList.add('locked');
+        lb.querySelectorAll('.opt').forEach((x) => { x.disabled = true; });
+        if (!st.tried) st.first++;
+        fbBox.innerHTML = ''; fbBox.appendChild(feedback(true, st.tried ? '答對了！' : '觀察正確！+10 分', m.why));
+        const next = el('button', 'btn primary', st.i === L2.length - 1 ? '完成第 2 關 →' : '下一個任務 →'); next.type = 'button';
+        next.onclick = () => { st.i++; render(); };
+        fbBox.appendChild(el('div', 'row-btns')).appendChild(next);
+      } else {
+        b.classList.add('wrong'); b.disabled = true;
+        if (!st.tried) { st.tried = true; st.wrong.push(`${m.title.split('｜')[0]}「${m.q.slice(0, 12)}…」選了「${m.opts[oi]}」`); }
+        fbBox.innerHTML = ''; fbBox.appendChild(feedback(false, '再仔細看一次指北針！', '看看紅色 N 極和畫面上方的橘色文字，再選一次。'));
+      }
+    });
+    box.appendChild(list); box.appendChild(fbBox);
+    check(Sim.get());
+  }
+  function finish() {
+    simHook = null;
+    const score = st.first * 10;
+    const improved = progress.l2.best == null || score > progress.l2.best;
+    progress.l2.done = true;
+    if (improved) progress.l2.best = score;
+    saveProgress();
+    recordEvent('第2關 實驗任務', score, 60, `第一次就答對 ${st.first}/${L2.length} 個任務；答錯：${st.wrong.join('；') || '無'}`);
+    box.appendChild(el('span', 'kicker', '第 2 關完成'));
+    box.appendChild(el('h2', null, `✅ 過關！本次 ${score} 分（第一次就答對 ${st.first} / ${L2.length} 個任務）`));
+    box.appendChild(el('p', 'small', '小結：通電直電線的磁場一圈圈環繞導線，所以改變「電線位置」或「電流方向」，偏轉方向就相反。'));
+    const row = el('div', 'row-btns');
+    const go = el('button', 'btn primary', '前往第 3 關：預測大挑戰 →'); go.onclick = () => switchStage('l3');
+    const again = el('button', 'btn secondary', '再玩一次'); again.onclick = () => switchStage('l2');
+    row.append(go, again); box.appendChild(row);
+    showToast(`第 2 關過關！${score} 分`, 'success');
+    checkAllPassed();
+  }
+  simHook = check;
+  render();
+}
+
+/* ---------- 第 3 關：預測大挑戰 ---------- */
+function startL3() {
+  Sim.showControls(['view', 'field']);
+  $('ctlTitle').textContent = '觀察工具';
+  Sim.set({ view: 'oblique' });
+  const rounds = makeL3Rounds();
+  const st = { i: 0, score: 0, wrong: [], results: [] };
+  const box = el('section', 'card mission');
+  $('missionBox').appendChild(box);
+  const OPTS = ['偏東', '偏西', '不偏'];
+  const LABEL = { '偏東': 'N 極偏東', '偏西': 'N 極偏西', '不偏': '不往東西偏（仍指北）' };
+  function render() {
+    box.innerHTML = '';
+    if (st.i >= rounds.length) return finish();
+    const r = rounds[st.i], d = l3Desc(r);
+    Sim.set({ power: false, pos: r.pos, dir: r.dir, deg: r.deg, level: 4, field: false, instant: true });
+    const dots = el('div', 'dots'); rounds.forEach((_, k) => dots.appendChild(el('i', k < st.i ? (st.results[k] ? 'ok' : 'no') : k === st.i ? 'now' : '')));
+    box.appendChild(dots);
+    const stats = el('div', 'stats');
+    [['回合', `${st.i + 1} / ${rounds.length}`], ['得分', String(st.score)], ['最佳', progress.l3.best == null ? '—' : String(progress.l3.best)]]
+      .forEach(([k, v]) => { const s = el('div', 'stat'); s.appendChild(el('small', null, k)); s.appendChild(el('b', null, v)); stats.appendChild(s); });
+    box.appendChild(stats);
+    box.appendChild(el('span', 'kicker', '先預測，再通電驗證'));
+    const setup = el('div', 'setup');
+    [['導線位置', '指北針' + d.pos], ['導線擺放', d.way], ['電流方向', d.cur], ['電源', '還沒通電']]
+      .forEach(([k, v]) => { const s = el('div'); s.appendChild(el('small', null, k)); s.appendChild(el('b', null, v)); setup.appendChild(s); });
+    box.appendChild(setup);
+    box.appendChild(el('h2', null, '❓ 通電後，指北針的 N 極會怎樣？'));
+    const fbBox = el('div');
+    const list = optionList(OPTS.map((o) => LABEL[o]), [0, 1, 2], (oi, b, lb) => {
+      lb.classList.add('locked');
+      lb.querySelectorAll('.opt').forEach((x) => { x.disabled = true; });
+      const pick = OPTS[oi], ans = l3Answer(r), ok = pick === ans;
+      b.classList.add(ok ? 'right' : 'wrong');
+      fbBox.innerHTML = '';
+      fbBox.appendChild(el('p', 'small', '⚡ 通電中…看看 3D 畫面裡的指北針！'));
+      Sim.set({ power: true });
+      setTimeout(() => {
+        if (!ok) lb.querySelectorAll('.opt')[OPTS.indexOf(ans)].classList.add('right');
+        st.results.push(ok);
+        if (ok) st.score += 10; else st.wrong.push(`${d.pos}＋${d.way}${d.cur}（選${LABEL[pick]}，應為${LABEL[ans]}）`);
+        const why = r.deg !== 0
+          ? '東西向的導線在指北針那裡產生南北方向的磁場，這一回合和地球磁場同方向，所以指針還是指北，不往東西偏。'
+          : `記住基準：導線在上方、電流由南往北時 N 極偏西。這回合${r.pos === 'above' ? '位置相同' : '位置換到下方（反一次）'}，${r.dir === -1 ? '電流方向相同' : '電流反向（反一次）'}，所以${LABEL[ans]}。`;
+        fbBox.innerHTML = '';
+        fbBox.appendChild(feedback(ok, ok ? '預測正確！+10 分' : `可惜！正確是「${LABEL[ans]}」`, why));
+        const next = el('button', 'btn primary', st.i === rounds.length - 1 ? '看結果 →' : '下一回合 →'); next.type = 'button';
+        next.onclick = () => { st.i++; render(); };
+        fbBox.appendChild(el('div', 'row-btns')).appendChild(next);
+      }, 1600);
+    });
+    box.appendChild(list); box.appendChild(fbBox);
+  }
+  function finish() {
+    const score = st.score, pass = score >= PASS.l3;
+    const improved = progress.l3.best == null || score > progress.l3.best;
+    if (improved) progress.l3.best = score;
+    saveProgress();
+    recordEvent('第3關 預測大挑戰', score, 100, `答對 ${score / 10}/${rounds.length} 回合；答錯：${st.wrong.join('；') || '無'}`);
+    box.appendChild(el('span', 'kicker', '第 3 關結果'));
+    box.appendChild(el('h2', null, pass ? `✅ 過關！${score} 分` : `${score} 分，還差一點（${PASS.l3} 分過關）`));
+    box.appendChild(el('p', 'small', improved ? '已記錄你的最佳分數。' : `你的最佳紀錄是 ${progress.l3.best} 分。`));
+    const row = el('div', 'row-btns');
+    if ((progress.l3.best || 0) >= PASS.l3) { const go = el('button', 'btn primary', '前往第 4 關：論證測驗 →'); go.onclick = () => switchStage('l4'); row.appendChild(go); }
+    const again = el('button', 'btn secondary', '再挑戰一次'); again.onclick = () => switchStage('l3');
+    row.appendChild(again); box.appendChild(row);
+    if (pass) showToast(`第 3 關過關！${score} 分`, 'success');
+    checkAllPassed();
+  }
+  render();
+}
+
+/* ---------- 第 4 關：論證測驗 ---------- */
+function startL4() {
+  const st = { i: 0, right: 0, wrong: [] };
+  const order = L4.map(() => shuffle([0, 1, 2]));
+  const root = $('pageInner');
+  const hero = el('section', 'hero');
+  hero.appendChild(el('span', 'kicker', '第 4 關・CER 論證'));
+  hero.appendChild(el('h2', null, '破解直電線磁場之謎'));
+  hero.appendChild(el('p', null, `用前面的實驗證據回答 ${L4.length} 題，每題只能選一次。答對 ${PASS.l4} 題以上過關，每題 10 分。`));
+  root.appendChild(hero);
+  const box = el('section', 'card qcard'); root.appendChild(box);
+  function render() {
+    box.innerHTML = '';
+    if (st.i >= L4.length) return finish();
+    const item = L4[st.i];
+    const dots = el('div', 'dots'); L4.forEach((_, k) => dots.appendChild(el('i', k === st.i ? 'now' : k < st.i ? 'ok' : '')));
+    box.appendChild(dots);
+    box.appendChild(el('span', 'kicker', `第 ${st.i + 1} / ${L4.length} 題・目前答對 ${st.right} 題`));
+    box.appendChild(el('h2', null, item.q));
+    const fbBox = el('div');
+    const list = optionList(item.opts, order[st.i], (oi, b, lb) => {
+      lb.classList.add('locked');
+      lb.querySelectorAll('.opt').forEach((x) => { x.disabled = true; });
+      const ok = oi === item.a;
+      b.classList.add(ok ? 'right' : 'wrong');
+      if (!ok) { [...lb.querySelectorAll('.opt')][order[st.i].indexOf(item.a)].classList.add('right'); st.wrong.push(`Q${st.i + 1}「${item.q.slice(0, 16)}…」選了「${item.opts[oi]}」`); }
+      else st.right++;
+      fbBox.appendChild(feedback(ok, ok ? '答對了！' : '這題答錯了', item.why));
+      const next = el('button', 'btn primary', st.i === L4.length - 1 ? '看結果 →' : '下一題 →'); next.type = 'button';
+      next.onclick = () => { st.i++; render(); };
+      fbBox.appendChild(el('div', 'row-btns')).appendChild(next);
+      next.focus();
+    });
+    box.appendChild(list); box.appendChild(fbBox);
+  }
+  function finish() {
+    const n = st.right, pass = n >= PASS.l4;
+    const improved = progress.l4.best == null || n > progress.l4.best;
+    if (improved) progress.l4.best = n;
+    saveProgress();
+    recordEvent('第4關 論證測驗', n * 10, 100, `答對 ${n}/${L4.length} 題；答錯：${st.wrong.join('；') || '無'}`);
+    box.appendChild(el('span', 'kicker', '第 4 關結果'));
+    box.appendChild(el('h2', null, pass ? `✅ 過關！答對 ${n} / ${L4.length} 題（${n * 10} 分）` : `答對 ${n} / ${L4.length} 題，還差一點（${PASS.l4} 題過關）`));
+    box.appendChild(el('p', 'small', improved ? '已記錄你的最佳成績。' : `你的最佳紀錄是 ${progress.l4.best} 題。`));
+    const row = el('div', 'row-btns');
+    const go = el('button', 'btn primary', '看我的闖關＆過關榜 →'); go.onclick = () => switchStage('board');
+    const again = el('button', 'btn secondary', '再挑戰一次'); again.onclick = () => switchStage('l4');
+    row.append(go, again); box.appendChild(row);
+    if (pass) showToast(`第 4 關過關！答對 ${n} 題`, 'success');
+    checkAllPassed();
+  }
+  render();
+}
+
+/* ---------- 我的闖關＆過關榜 ---------- */
+let boardFilter = '全部', boardRows = [];
+function renderBoard() {
+  const root = $('pageInner');
+  const grid = el('div', 'board-grid'); root.appendChild(grid);
+  const mine = el('section', 'card');
+  mine.appendChild(el('span', 'kicker', '個人闖關'));
+  mine.appendChild(el('h2', null, '我的闖關進度'));
+  mine.appendChild(el('p', 'small', player ? (player.demo ? '目前是老師示範模式，成績不會記錄。' : `${player.cls}　${player.name}`) : '尚未報到'));
+  const ul = el('ul', 'levels');
+  const levels = levelInfo();
+  levels.forEach((l) => {
+    const li = el('li', l.pass ? 'ok' : '');
+    const d = el('div');
+    d.appendChild(el('b', null, (l.pass ? '✅ ' : '⬜ ') + l.name));
+    d.appendChild(el('small', null, `過關條件：${l.rule}｜目前：${l.now}`));
+    const b = el('button', 'btn ' + (l.pass ? 'secondary' : 'primary'), l.pass ? '再玩一次' : '前往挑戰');
+    b.onclick = () => switchStage(l.key);
+    li.append(d, b); ul.appendChild(li);
+  });
+  mine.appendChild(ul);
+  const passed = levels.filter((l) => l.pass).length;
+  const tot = el('div', 'total');
+  const tl = el('div'); tl.appendChild(el('small', 'small', '闖關總分（滿分 290）')); tl.appendChild(el('b', null, String(totalScore())));
+  tot.append(tl, el('span', null, passed === 4 ? '🏆 四關全破・已登上過關榜' : `已過 ${passed} / 4 關`));
+  mine.appendChild(tot);
+  mine.appendChild(el('p', 'small', '總分＝第 1 關（每題 6 分）＋第 2 關（每個任務 10 分）＋第 3 關＋第 4 關（每題 10 分），各關取最佳成績。每關都可以重玩刷新紀錄。'));
+  grid.appendChild(mine);
+
+  const pub = el('section', 'card');
+  const head = el('div', 'card-head');
+  const ht = el('div'); ht.appendChild(el('span', 'kicker', '公開榜單')); ht.appendChild(el('h2', null, '🏆 電生磁過關榜'));
+  const refresh = el('button', 'btn secondary', '重新整理'); refresh.style.minHeight = '40px'; refresh.onclick = loadLeaderboard;
+  head.append(ht, refresh); pub.appendChild(head);
+  const f = el('div', 'filter'); f.id = 'boardFilter'; pub.appendChild(f);
+  const tw = el('div', 'table-wrap');
+  tw.innerHTML = '<table><thead><tr><th>名次</th><th>班級</th><th>姓名</th><th class="num">總分</th><th class="num">過關時間</th></tr></thead><tbody id="boardRows"></tbody></table>';
+  pub.appendChild(tw);
+  const note = el('p', 'small'); note.id = 'boardNote'; pub.appendChild(note);
+  grid.appendChild(pub);
+  loadLeaderboard();
+}
+function loadLeaderboard() {
+  const note = $('boardNote'); if (!note) return;
+  note.textContent = '讀取中…';
+  Store.board().then((rows) => { boardRows = Array.isArray(rows) ? rows : []; renderLeaderboard(); })
+    .catch(() => { note.textContent = '過關榜讀取失敗，請稍後按「重新整理」。'; });
+}
+function renderLeaderboard() {
+  const f = $('boardFilter'); if (!f) return;
+  const classes = ['全部', '601', '602'];
+  boardRows.forEach((r) => { if (!classes.includes(String(r.cls))) classes.push(String(r.cls)); });
+  f.innerHTML = '';
+  classes.forEach((c) => {
+    const b = el('button', null, c); b.type = 'button'; b.setAttribute('aria-pressed', String(boardFilter === c));
+    b.onclick = () => { boardFilter = c; renderLeaderboard(); };
+    f.appendChild(b);
+  });
+  const rows = boardRows.filter((r) => boardFilter === '全部' || String(r.cls) === boardFilter)
+    .sort((a, b) => (b.total - a.total) || String(a.time || a.clientTime).localeCompare(String(b.time || b.clientTime)));
+  const tbody = $('boardRows'); tbody.innerHTML = '';
+  rows.forEach((r, i) => {
+    const mine = player && !player.demo && String(r.cls) === player.cls && r.name === player.name;
+    const tr = el('tr', mine ? 'mine' : '');
+    const t = new Date(r.time || r.clientTime);
+    [[i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1), ''], [String(r.cls), ''], [String(r.name) + (mine ? '（我）' : ''), ''], [String(r.total), 'num'],
+      [isNaN(t) ? '' : t.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), 'num']]
+      .forEach(([v, c]) => tr.appendChild(el('td', c, v)));
+    tbody.appendChild(tr);
+  });
+  $('boardNote').textContent = (rows.length ? `共 ${rows.length} 位同學過關。` : '還沒有人過關，搶當第一位吧！') +
+    (Store.mode === 'cloud' ? '' : '　（預覽模式：紀錄只存在這台裝置。連上老師的 Google 試算表後，全班紀錄才會集中保存。）');
+}
+
+/* =====================================================================
+   G. 啟動
+   ===================================================================== */
+document.querySelectorAll('.tab').forEach((t) => { t.onclick = () => switchStage(t.dataset.stage); });
+window.addEventListener('hashchange', () => switchStage((location.hash || '#l1').slice(1), true));
+initPlayer();
+renderTabs();
+switchStage((location.hash || '#l1').slice(1), true);
+</script>
+</body>
+</html>
