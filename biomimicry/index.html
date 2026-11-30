@@ -1,0 +1,1935 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body style="margin:0">
+<title>仿生偵探與翻牌挑戰</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  /* 版面概念：仿生偵探的「野外調查筆記本」— 淡綠方格紙底、蜂巢紋飾、案件卡片。
+     刻意採用單一明亮主題（適合教室投影），所有顏色皆明確指定。 */
+  :root {
+    color-scheme: light;
+    --paper: #f3f6ef;
+    --surface: #ffffff;
+    --ink: #12332d;
+    --ink-muted: #4f6660;
+    --leaf: #1f7a5a;
+    --sea: #1b6fa8;
+    --amber: #e8a33a;
+    --coral: #e2614b;
+    --grid: rgba(31, 122, 90, 0.07);
+    --font-body: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    --font-num: 'Space Grotesk', 'Noto Sans TC', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-body);
+    color: var(--ink);
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 28px 28px;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px); z-index: 40; background: #ffffff;
+  }
+  .gutter {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  .sticky-top { top: env(safe-area-inset-top, 0px); }
+
+  /* 蜂巢紋：英雄橫幅背景 */
+  .honeycomb {
+    background-color: #0f3b33;
+    background-image:
+      radial-gradient(circle at 85% 20%, rgba(232,163,58,0.35), transparent 40%),
+      radial-gradient(circle at 10% 90%, rgba(27,111,168,0.45), transparent 45%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='2'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='%23ffffff' stroke-opacity='0.05' stroke-width='2'/%3E%3C/svg%3E");
+  }
+
+  /* 3D 翻牌效果 */
+  .perspective-1000 { perspective: 1000px; }
+  .flip-card-inner {
+    position: relative; width: 100%; height: 100%;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-style: preserve-3d;
+  }
+  .flip-card.is-flipped .flip-card-inner,
+  .flip-card.is-matched .flip-card-inner { transform: rotateY(180deg); }
+  .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip-face-back { transform: rotateY(180deg); }
+  .flip-card:focus-visible .flip-card-inner { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 1rem; }
+
+  @keyframes popIn { 0% { transform: scale(0.96); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+  .animate-pop { animation: popIn 0.28s ease-out both; }
+
+  @keyframes floaty { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+  .floaty { animation: floaty 5s ease-in-out infinite; }
+  .floaty:nth-child(2n) { animation-duration: 6.5s; animation-delay: -2s; }
+  .floaty:nth-child(3n) { animation-duration: 7.5s; animation-delay: -4s; }
+
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .shake { animation: shake 0.35s ease-in-out; }
+
+  @keyframes villainRun { 0%,100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+  .runner { animation: villainRun 0.6s ease-in-out infinite; }
+
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: 3px solid var(--amber); outline-offset: 2px;
+  }
+
+  .tab-scroll { scrollbar-width: thin; }
+  .chip { display: inline-flex; align-items: center; gap: .25rem; font-size: .72rem; font-weight: 800; padding: .15rem .6rem; border-radius: 999px; letter-spacing: .02em; }
+
+  /* 原理色票 */
+  .p-shape   { background: #dbeafe; color: #1e3a8a; }
+  .p-surface { background: #dcfce7; color: #14532d; }
+  .p-move    { background: #cffafe; color: #155e75; }
+  .p-sense   { background: #ede9fe; color: #4c1d95; }
+  .p-build   { background: #fef3c7; color: #78350f; }
+
+  [hidden] { display: none !important; }
+  .cls-pill { display:flex; align-items:center; justify-content:center; padding:.7rem .5rem; border-radius:1rem; border:2px solid #cbd5e1; font-weight:900; cursor:pointer; background:#f8fafc; color:#12332d; }
+  input:checked + .cls-pill { background:#1f7a5a; border-color:#1f7a5a; color:#ffffff; }
+  input:focus-visible + .cls-pill { outline:3px solid #e8a33a; outline-offset:2px; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
+  @media print {
+    .no-print { display: none !important; }
+    body { background: #ffffff !important; }
+    .print-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 1rem !important; }
+  }
+</style>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<!-- 偵探報到：輸入班級與姓名 -->
+<div id="login-overlay" class="fixed inset-0 z-50 bg-emerald-950/85 backdrop-blur flex items-center justify-center gutter py-6 overflow-y-auto" hidden>
+  <form id="login-form" class="bg-white rounded-3xl p-6 sm:p-8 w-full max-w-md space-y-5 shadow-2xl" novalidate>
+    <div class="text-center space-y-1">
+      <div class="text-5xl" aria-hidden="true">🕵️</div>
+      <h2 class="text-2xl font-black text-slate-900">仿生偵探報到處</h2>
+      <p class="text-sm text-slate-500">輸入班級和姓名，開始你的個人破關挑戰！完成四關就能登上過關榜。</p>
+    </div>
+    <fieldset class="space-y-2">
+      <legend class="text-sm font-black text-slate-800 mb-2">① 你的班級</legend>
+      <div class="grid grid-cols-3 gap-2">
+        <label><input type="radio" name="login-cls" id="cls-601" value="601" class="sr-only" checked><span class="cls-pill">601</span></label>
+        <label><input type="radio" name="login-cls" id="cls-602" value="602" class="sr-only"><span class="cls-pill">602</span></label>
+        <label><input type="radio" name="login-cls" id="cls-other" value="其他" class="sr-only"><span class="cls-pill">其他</span></label>
+      </div>
+      <input id="login-cls-other" maxlength="10" placeholder="請輸入班級，例如 603" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-base" hidden />
+    </fieldset>
+    <div class="space-y-2">
+      <label for="login-name" class="block text-sm font-black text-slate-800">② 你的姓名</label>
+      <input id="login-name" maxlength="12" autocomplete="off" placeholder="例如：王小明" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 bg-slate-50 text-base" />
+    </div>
+    <p id="login-error" class="text-sm font-bold text-rose-600" role="alert" hidden></p>
+    <button type="submit" class="w-full px-4 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-lg font-black shadow transition">開始破關 →</button>
+    <button type="button" onclick="demoLogin()" class="w-full text-xs text-slate-500 underline">老師示範模式（不記錄成績）</button>
+  </form>
+</div>
+
+<div class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽與課堂流程切換列 -->
+  <header class="no-print relative md:sticky sticky-top z-30 bg-white/95 backdrop-blur border-b border-emerald-900/10 shadow-sm">
+    <div class="gutter max-w-7xl mx-auto py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div class="flex items-center gap-3 min-w-[16rem] flex-1">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            <path d="M8.5 11.5c2.5-2.5 5-2 5.5 0-2 2-4.5 2-5.5 0z"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">康軒 6上・單元3 動物大解密・3-2 來自動物的靈感</span>
+            <span class="hidden sm:inline text-xs text-slate-500 font-medium">40 分鐘主線＋延伸自學</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-black text-slate-900">仿生偵探與翻牌挑戰 <span class="hidden sm:inline text-sm font-bold text-slate-400 num">Biomimicry Detective</span></h1>
+        </div>
+      </div>
+
+      <div id="player-chip" class="flex items-center gap-2 text-sm shrink-0 whitespace-nowrap" hidden>
+        <span class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-950 font-black">🕵️ <span id="player-label"></span></span>
+        <span id="store-mode" class="text-[11px] text-slate-500"></span>
+        <button onclick="openLogin()" class="text-xs font-bold text-emerald-800 underline">換人</button>
+      </div>
+
+      <nav aria-label="課堂流程" class="tab-scroll w-full flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1">
+        <button id="tab-intro" onclick="switchStage('intro')" class="stage-btn"><span>1. 破冰拆解</span><span class="text-xs opacity-80 font-normal">15m</span></button>
+        <button id="tab-game" onclick="switchStage('game')" class="stage-btn"><span>2. 仿生配對大作戰</span><span class="text-xs opacity-80 font-normal">20m</span></button>
+        <button id="tab-chase" onclick="switchStage('chase')" class="stage-btn"><span>3. 追捕反派挑戰</span><span class="text-xs opacity-80 font-normal">5m</span></button>
+        <span class="w-px h-7 bg-slate-200 shrink-0" aria-hidden="true"></span>
+        <button id="tab-gallery" onclick="switchStage('gallery')" class="stage-btn"><span>仿生圖鑑</span><span class="text-xs opacity-80 font-normal">延伸</span></button>
+        <button id="tab-quiz" onclick="switchStage('quiz')" class="stage-btn"><span>闖關小測驗</span><span class="text-xs opacity-80 font-normal">延伸</span></button>
+        <button id="tab-invent" onclick="switchStage('invent')" class="stage-btn"><span>我是仿生發明家</span><span class="text-xs opacity-80 font-normal">延伸</span></button>
+        <button id="tab-board" onclick="switchStage('board')" class="stage-btn"><span>🏆 我的破關＆過關榜</span></button>
+        <button id="tab-cards" onclick="switchStage('cards')" class="stage-btn"><span>圖卡對照表</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 課堂提示訊息列（取代 alert） -->
+  <div id="toast-banner" class="no-print hidden gutter max-w-4xl w-full mx-auto pt-3">
+    <div id="toast-inner" role="status" class="rounded-2xl px-4 py-3 text-sm font-semibold shadow-sm border flex items-center justify-between gap-3">
+      <span id="toast-message"></span>
+      <button onclick="hideToast()" class="text-xs underline opacity-75 hover:opacity-100 shrink-0">關閉</button>
+    </div>
+  </div>
+
+  <main class="gutter flex-1 max-w-7xl w-full mx-auto py-6">
+
+    <!-- ==================== 第一階段：破冰與案例拆解（15 分鐘） ==================== -->
+    <section id="stage-intro" class="space-y-6 animate-pop">
+      <div class="honeycomb rounded-3xl text-white p-6 sm:p-8 shadow-lg overflow-hidden relative">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative">
+          <div class="lg:col-span-8 space-y-4 min-w-0">
+            <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-emerald-100 text-xs font-bold tracking-wide">本課核心觀念・教學目標</span>
+            <h2 class="text-2xl sm:text-4xl font-black leading-tight">
+              仿生科技不是「長得像動物」，<br class="hidden sm:inline" />而是模仿動物「解決生存難題的構造」！
+            </h2>
+            <p class="text-emerald-50/90 text-sm sm:text-base leading-relaxed max-w-2xl">
+              大自然經過很長很長的演化，替許多工程難題寫好了解答。仿生偵探的任務，就是找出三者之間的邏輯連線：
+            </p>
+            <!-- 三步驟流程 -->
+            <ol class="flex flex-wrap items-stretch gap-2 text-sm font-bold" aria-label="仿生三步驟">
+              <li class="rounded-2xl bg-rose-500/90 px-4 py-2.5 flex items-center gap-2"><span class="num w-6 h-6 rounded-full bg-white text-rose-600 flex items-center justify-center text-xs">1</span>生存難題</li>
+              <li class="self-center text-amber-300 text-xl" aria-hidden="true">→</li>
+              <li class="rounded-2xl bg-amber-400 text-slate-900 px-4 py-2.5 flex items-center gap-2"><span class="num w-6 h-6 rounded-full bg-white text-amber-600 flex items-center justify-center text-xs">2</span>關鍵構造</li>
+              <li class="self-center text-amber-300 text-xl" aria-hidden="true">→</li>
+              <li class="rounded-2xl bg-emerald-500 px-4 py-2.5 flex items-center gap-2"><span class="num w-6 h-6 rounded-full bg-white text-emerald-700 flex items-center justify-center text-xs">3</span>人類發明</li>
+            </ol>
+            <div class="flex flex-wrap gap-2 text-3xl sm:text-4xl pt-1" aria-hidden="true">
+              <span class="floaty">🐦</span><span class="floaty">🦎</span><span class="floaty">🦈</span><span class="floaty">🐋</span><span class="floaty">🪲</span><span class="floaty">🦟</span><span class="floaty">🦇</span><span class="floaty">🐙</span>
+            </div>
+          </div>
+          <div class="lg:col-span-4 bg-white/10 backdrop-blur rounded-2xl p-4 sm:p-5 border border-white/15 space-y-3">
+            <div class="text-xs font-bold tracking-wider text-emerald-200">課堂計時器</div>
+            <div id="timer-display" class="num text-4xl font-bold tracking-wider">15:00</div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="toggleTimer()" id="timer-toggle-btn" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition">開始計時</button>
+              <button onclick="resetTimer(15)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm transition">15 分</button>
+              <button onclick="resetTimer(20)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm transition">20 分</button>
+              <button onclick="resetTimer(5)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-sm transition">5 分</button>
+            </div>
+            <p class="text-[11px] text-emerald-100/80 leading-relaxed">課本連結：蛙鞋模仿動物的「蹼」、船槳和魚鰭有關、吸盤和章魚吸盤很像、飛機模仿鳥的翅膀。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 案例切換與互動拆解區 -->
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-6">
+        <div class="flex flex-col gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <h3 class="text-lg sm:text-xl font-black text-slate-900">六大經典仿生案例互動拆解</h3>
+            <p class="text-sm text-slate-500">點選任一生物，逐步揭開「生存難題 → 構造秘密 → 人類應用」，再看看動物與科技的對照。</p>
+          </div>
+          <div class="flex flex-wrap gap-2" id="case-selector"><!-- 由 JS 渲染 --></div>
+        </div>
+
+        <div id="case-detail-card" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-5 space-y-3 min-w-0">
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5 flex flex-col items-center justify-center min-h-[250px]">
+              <span id="case-badge" class="chip bg-sky-100 text-sky-900 self-start mb-2"></span>
+              <div id="case-svg-box" class="w-full max-w-sm"></div>
+              <p id="case-visual-caption" class="mt-3 text-xs font-semibold text-slate-500 text-center leading-relaxed"></p>
+            </div>
+            <!-- 構造對照 -->
+            <div class="rounded-2xl border border-slate-200 overflow-hidden">
+              <div class="grid grid-cols-2 text-center text-[11px] font-black tracking-wider">
+                <div class="bg-emerald-600 text-white py-1.5">動物的構造</div>
+                <div class="bg-sky-600 text-white py-1.5">人類的設計</div>
+              </div>
+              <div id="case-compare" class="divide-y divide-slate-100 text-sm"></div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-4 min-w-0">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h4 id="case-title" class="text-2xl font-black text-slate-900"></h4>
+              <button onclick="revealNextStep()" id="reveal-step-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">揭露下一步拆解</button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3.5">
+              <div id="step-box-1" class="rounded-2xl border-2 border-rose-200 bg-rose-50/70 p-4 transition">
+                <div class="flex items-center gap-2 text-rose-800 font-black text-sm mb-1">
+                  <span class="num w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs">1</span>
+                  <span>動物面臨的「生存難題」</span>
+                </div>
+                <p id="step-text-1" class="text-sm sm:text-base text-slate-800 pl-8 leading-relaxed"></p>
+              </div>
+              <div id="step-box-2" class="rounded-2xl border-2 border-amber-200 bg-amber-50/70 p-4 transition opacity-40">
+                <div class="flex items-center gap-2 text-amber-900 font-black text-sm mb-1">
+                  <span class="num w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs">2</span>
+                  <span>模仿的「關鍵構造原理」</span>
+                </div>
+                <p id="step-text-2" class="text-sm sm:text-base text-slate-800 pl-8 leading-relaxed"></p>
+              </div>
+              <div id="step-box-3" class="rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 p-4 transition opacity-40">
+                <div class="flex items-center gap-2 text-emerald-900 font-black text-sm mb-1">
+                  <span class="num w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs">3</span>
+                  <span>人類轉化的「仿生科技應用」</span>
+                </div>
+                <p id="step-text-3" class="text-sm sm:text-base text-slate-800 pl-8 leading-relaxed"></p>
+              </div>
+            </div>
+
+            <div id="case-fact" class="hidden rounded-2xl bg-sky-50 border border-sky-200 p-4 text-sm text-slate-800 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- 概念釐清小測驗（破冰尾聲） -->
+        <div class="rounded-2xl bg-slate-900 text-white p-5 sm:p-6 space-y-5">
+          <div>
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div class="space-y-1 min-w-0">
+                <span class="text-xs font-bold text-amber-300 tracking-wider">偵探快問快答・觀念校準 ①</span>
+                <p class="font-bold text-base sm:text-lg">如果有人做了一隻「長得像老鷹、會拍翅膀，但飛不起來」的機器鳥，這算成功的仿生科技嗎？</p>
+              </div>
+              <div class="flex gap-2 shrink-0 flex-wrap">
+                <button onclick="answerMisconception(1, false)" class="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm transition">不算，重點是解決問題</button>
+                <button onclick="answerMisconception(1, true)" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm transition">算，只要長得像就好</button>
+              </div>
+            </div>
+            <div id="misconception-feedback-1" class="hidden mt-3 pt-3 border-t border-white/15 text-sm text-emerald-200"></div>
+          </div>
+          <div class="border-t border-white/10 pt-5">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div class="space-y-1 min-w-0">
+                <span class="text-xs font-bold text-amber-300 tracking-wider">偵探快問快答・觀念校準 ②</span>
+                <p class="font-bold text-base sm:text-lg">用綿羊的毛織成毛衣，這是「仿生」嗎？</p>
+              </div>
+              <div class="flex gap-2 shrink-0 flex-wrap">
+                <button onclick="answerMisconception(2, true)" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm transition">是仿生</button>
+                <button onclick="answerMisconception(2, false)" class="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm transition">不是，是利用動物資源</button>
+              </div>
+            </div>
+            <div id="misconception-feedback-2" class="hidden mt-3 pt-3 border-t border-white/15 text-sm text-emerald-200"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 第二階段：仿生配對翻牌（20 分鐘） ==================== -->
+    <section id="stage-game" class="hidden space-y-6 animate-pop">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">個人破關・第 2 關</span>
+              <span class="text-xs text-slate-500">每局從 13 組仿生配對中隨機抽題</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">仿生配對大作戰：找出「生物構造」與「人類發明」</h2>
+            <p class="text-sm text-slate-600 mt-1">翻開兩張卡找出一對！配對成功後要選出：<strong>「這個構造解決了什麼生存難題？」</strong>答對 +10 分，答錯 +5 分。完成一整局就過關。</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="pair-count" class="sr-only">配對組數</label>
+            <select id="pair-count" onchange="initMatchingGame()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-slate-800">
+              <option value="6">6 組（12 張）</option>
+              <option value="8">8 組（16 張）</option>
+            </select>
+            <button onclick="initMatchingGame()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow transition">重新洗牌開局</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div class="lg:col-span-4 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-emerald-800">本局配對進度</div>
+              <div id="match-progress" class="num text-2xl font-bold text-emerald-950">0 / 6 組</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-bold text-emerald-800">翻牌嘗試次數</div>
+              <div id="attempt-count" class="num text-2xl font-bold text-emerald-950">0 次</div>
+            </div>
+          </div>
+          <div class="lg:col-span-8 grid grid-cols-2 gap-3">
+            <div class="rounded-2xl border border-amber-300 bg-amber-50 p-4">
+              <div class="text-xs font-bold text-amber-800">本局得分</div>
+              <div id="game-score" class="num text-2xl font-bold text-amber-950">0 分</div>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <div class="text-xs font-bold text-slate-500">我的最佳紀錄</div>
+              <div id="game-best" class="num text-2xl font-bold text-slate-900">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="explain-prompt-box" class="hidden rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 sm:p-5 space-y-3">
+          <div class="text-xs font-black tracking-wider text-amber-800">配對成功！選出它解決的生存難題</div>
+          <p id="explain-question-text" class="text-sm sm:text-base font-bold text-slate-900"></p>
+          <div id="explain-options" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
+          <div id="explain-feedback" class="hidden text-sm font-bold"></div>
+        </div>
+
+        <div id="cards-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 第三階段：追捕反派（5 分鐘） ==================== -->
+    <section id="stage-chase" class="hidden space-y-6 animate-pop">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-100 pb-4">
+          <div class="min-w-0">
+            <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-xs font-black">數位延伸挑戰・5 分鐘</span>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">追捕反派（Catch the Villain）仿生裝備任務</h2>
+            <p class="text-sm text-slate-600 mt-1">靈感來自 Science Trek《Catch the Villain》：反派逃進六種特殊地形，為你的載具挑選最合適的「動物仿生構造」完成追捕！</p>
+          </div>
+          <div class="flex items-center gap-3 bg-slate-900 text-white px-4 py-3 rounded-2xl shrink-0">
+            <div>
+              <div class="text-[11px] text-slate-400">任務關卡</div>
+              <div id="chase-level-label" class="num text-base font-bold text-amber-300">第 1 / 6 關</div>
+            </div>
+            <div class="h-8 w-px bg-white/15"></div>
+            <div>
+              <div class="text-[11px] text-slate-400">追捕得分</div>
+              <div id="chase-score" class="num text-base font-bold text-emerald-400">0 分</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="chase-mission-panel" class="space-y-5">
+          <div id="chase-scene" class="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-sky-950 text-white p-5 sm:p-6">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div class="space-y-1.5 max-w-2xl min-w-0">
+                <span id="chase-tag" class="inline-block px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold"></span>
+                <h3 id="chase-title" class="text-lg sm:text-xl font-black"></h3>
+                <p id="chase-desc" class="text-sm text-slate-200 leading-relaxed"></p>
+              </div>
+              <div class="bg-white/10 rounded-2xl p-3.5 text-xs sm:text-sm space-y-1 lg:w-72">
+                <div class="font-bold text-amber-300">偵探提示：</div>
+                <p id="chase-hint" class="text-slate-200"></p>
+              </div>
+            </div>
+            <div class="mt-5 pt-4 border-t border-white/15">
+              <div class="flex justify-between text-xs text-slate-300 mb-2 font-semibold gap-2">
+                <span>🕵️ 仿生偵探載具</span>
+                <span id="chase-status-text" class="text-center">等待選擇仿生裝備出動...</span>
+                <span>🦹 逃逸反派</span>
+              </div>
+              <div class="relative h-9">
+                <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 h-3 rounded-full bg-white/15 overflow-hidden">
+                  <div id="chase-progress-bar" class="h-full w-1/4 rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-700"></div>
+                </div>
+                <span id="chase-hero" class="absolute top-0 text-2xl transition-all duration-700" style="left:20%" aria-hidden="true">🚓</span>
+                <span class="runner absolute top-0 right-0 text-2xl" aria-hidden="true">🦹</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-sm font-black text-slate-700 mb-3">選擇一項仿生裝備升級載具：</h4>
+            <div id="chase-options" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+          </div>
+
+          <div id="chase-feedback" class="hidden rounded-2xl p-4 sm:p-5 border text-sm sm:text-base"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 延伸：仿生圖鑑 ==================== -->
+    <section id="stage-gallery" class="hidden space-y-6 animate-pop">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-5">
+        <div class="flex flex-col gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">延伸自學・20 種仿生案例</span>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">仿生圖鑑：動物構造 ⇄ 科技對照</h2>
+            <p class="text-sm text-slate-600 mt-1">仿生可以歸成五種「解題密碼」。點選密碼篩選，再點卡片看看構造是怎麼運作的。標示「課本」的是康軒課本出現的例子。</p>
+          </div>
+          <!-- 五種密碼說明 -->
+          <div id="principle-legend" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"></div>
+          <div class="flex flex-wrap items-center gap-2" id="habitat-filter"></div>
+        </div>
+        <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+        <p id="gallery-count" class="text-xs text-slate-500"></p>
+      </div>
+    </section>
+
+    <!-- ==================== 延伸：闖關小測驗 ==================== -->
+    <section id="stage-quiz" class="hidden space-y-6 animate-pop">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-5 max-w-4xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
+          <div class="min-w-0">
+            <span class="px-3 py-1 rounded-full bg-violet-100 text-violet-900 text-xs font-black">延伸・個人或全班 10 題</span>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">仿生偵探闖關小測驗</h2>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <div class="text-[11px] font-bold text-slate-500">答對題數</div>
+              <div id="quiz-score" class="num text-xl font-bold text-emerald-700">0</div>
+            </div>
+            <button onclick="startQuiz()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition">重新開始</button>
+          </div>
+        </div>
+        <div class="flex gap-1.5" id="quiz-dots" aria-hidden="true"></div>
+        <div id="quiz-body" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 延伸：我是仿生發明家 ==================== -->
+    <section id="stage-invent" class="hidden space-y-6 animate-pop">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-5">
+        <div class="border-b border-slate-100 pb-4">
+          <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-900 text-xs font-black">延伸・對應課本「選擇一種動物，說出想模仿的構造」</span>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">我是仿生發明家：設計我的仿生發明卡</h2>
+          <p class="text-sm text-slate-600 mt-1">依照「生存難題 → 關鍵構造 → 人類發明」填寫，右邊會即時產生你的發明卡。下方已填好課本上的例子，可以直接改寫。</p>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form id="invent-form" class="lg:col-span-6 space-y-4 min-w-0" onsubmit="event.preventDefault()">
+            <div>
+              <label for="inv-animal" class="block text-sm font-black text-slate-800 mb-1">① 我選的動物</label>
+              <div class="flex gap-2 flex-wrap mb-2" id="inv-animal-picks"></div>
+              <input id="inv-animal" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm" value="變色龍" />
+            </div>
+            <div>
+              <label for="inv-structure" class="block text-sm font-black text-slate-800 mb-1">② 牠厲害的構造或運動方式</label>
+              <input id="inv-structure" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm" value="可以快速彈出、伸得很長的舌頭，前端有黏性" />
+            </div>
+            <div>
+              <label for="inv-problem" class="block text-sm font-black text-slate-800 mb-1">③ 這個構造幫牠解決什麼生存難題？</label>
+              <input id="inv-problem" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm" value="不用移動身體，就能抓到遠處的昆蟲" />
+            </div>
+            <div>
+              <label for="inv-life" class="block text-sm font-black text-slate-800 mb-1">④ 我想解決的生活問題</label>
+              <input id="inv-life" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm" value="書架最上層的東西拿不到" />
+            </div>
+            <div>
+              <label for="inv-name" class="block text-sm font-black text-slate-800 mb-1">⑤ 發明名稱與運作方式</label>
+              <input id="inv-name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm mb-2" value="變色龍伸縮取物器" />
+              <textarea id="inv-how" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm">按下按鈕，伸縮桿像舌頭一樣快速伸出，前端的可重複黏貼軟墊黏住物品，再收回來。</textarea>
+            </div>
+            <fieldset class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+              <legend class="text-sm font-black text-slate-800 px-1">發明家自我檢核</legend>
+              <label class="flex items-start gap-2 text-sm"><input id="chk-1" type="checkbox" class="mt-1" /> 我說清楚動物的「構造」是什麼</label>
+              <label class="flex items-start gap-2 text-sm"><input id="chk-2" type="checkbox" class="mt-1" /> 我說明這個構造「解決了什麼難題」</label>
+              <label class="flex items-start gap-2 text-sm"><input id="chk-3" type="checkbox" class="mt-1" /> 我的發明是模仿「原理」，不是只有外型像</label>
+              <label class="flex items-start gap-2 text-sm"><input id="chk-4" type="checkbox" class="mt-1" /> 我的發明沒有傷害或直接使用動物</label>
+            </fieldset>
+          </form>
+          <div class="lg:col-span-6 space-y-3 min-w-0">
+            <div id="invent-card" class="rounded-3xl border-4 border-emerald-700 bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-5 sm:p-6 space-y-4 shadow-md"></div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="submitInvention()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-black transition">交出發明卡（記錄到學習歷程）</button>
+              <button type="button" onclick="copyInvention()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition">複製發明卡文字</button>
+              <button type="button" onclick="clearInvention()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-bold transition">清空重寫</button>
+            </div>
+            <p id="copy-status" class="text-xs text-slate-500" role="status">複製後可貼到因材網討論區、Padlet 或學習單。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 我的破關＆過關榜 ==================== -->
+    <section id="stage-board" class="hidden space-y-6 animate-pop">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-4 min-w-0">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">個人破關競賽</span>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">我的破關進度</h2>
+            <p id="board-player" class="text-sm text-slate-600 mt-1"></p>
+          </div>
+          <ol id="level-list" class="space-y-2.5"></ol>
+          <div class="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] text-slate-400">破關總分</div>
+              <div id="total-score" class="num text-3xl font-bold text-amber-300">0</div>
+            </div>
+            <div id="pass-status" class="text-right text-sm font-bold"></div>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">總分＝案例拆解 30 分＋配對最佳分＋追捕最佳分＋測驗答對題數×10。每關都可以重玩刷新最佳紀錄，過關榜會保留你的最高總分。</p>
+        </div>
+        <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-4 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">公開榜單</span>
+              <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">🏆 仿生偵探過關榜</h2>
+            </div>
+            <button onclick="loadLeaderboard()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">重新整理</button>
+          </div>
+          <div id="board-filter" class="flex flex-wrap gap-2"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead><tr class="text-left text-xs text-slate-500 border-b border-slate-200"><th class="py-2 pr-2">名次</th><th class="py-2 pr-2">班級</th><th class="py-2 pr-2">姓名</th><th class="py-2 pr-2 text-right">總分</th><th class="py-2 text-right">過關時間</th></tr></thead>
+              <tbody id="board-rows"></tbody>
+            </table>
+          </div>
+          <p id="board-note" class="text-xs text-slate-500"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 圖卡對照表 ==================== -->
+    <section id="stage-cards" class="hidden space-y-6 animate-pop">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-7 space-y-5">
+        <div class="border-b border-slate-100 pb-4">
+          <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">教師備課與圖卡清單</span>
+          <h2 id="cards-heading" class="text-xl sm:text-2xl font-black text-slate-900 mt-1">仿生配對中文圖卡對照表</h2>
+          <p class="text-sm text-slate-600 mt-1">可直接投影帶領全班複習。需要紙本桌遊圖卡時，請把本頁的 HTML 檔用瀏覽器開啟後列印（會自動排成兩欄）。</p>
+        </div>
+        <div id="reference-cards-list" class="print-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="no-print bg-white border-t border-slate-200/80 py-4 gutter text-center text-xs text-slate-500 leading-relaxed">
+    第 1 堂：仿生偵探與翻牌挑戰（零硬體成本）｜康軒 6上 單元3 動物大解密 3-2 來自動物的靈感｜參考：康軒教師手冊、《科學少年》2017.04〈動物的聰明設計〉
+  </footer>
+</div>
+
+<script>
+  // ==================== 1. 教材資料定義 ====================
+
+  const CASE_STUDIES = [
+    {
+      id: 'kingfisher', emoji: '🐦', short: '翠鳥鳥喙 → 新幹線車頭',
+      badge: '案例 01・流線造型',
+      title: '翠鳥鳥喙 → 高速新幹線車頭',
+      caption: '修長流線的鳥喙讓翠鳥入水幾乎不濺起水花，也啟發了新幹線降低穿隧音爆的車頭造型。',
+      problem: '翠鳥要從空中高速俯衝入水抓魚，如果水花太大、阻力太強，會驚動獵物並減慢速度；而高速火車進出隧道時，前方的空氣被壓縮，也會產生巨大的「穿隧音爆」與阻力。',
+      structure: '翠鳥擁有細長、筆直、前端尖的錐形鳥喙，越往頭部越粗。入水時能平順地切開水面，讓水沿著喙部慢慢分開，大幅降低衝擊力與水花。',
+      application: '日本工程師把新幹線 500 系的車頭設計成類似翠鳥喙的長鼻造型，列車進出隧道的音爆明顯減少，也更省電。',
+      compare: [['細長錐形鳥喙', '長鼻流線車頭'], ['從空氣衝進水中', '從空曠處衝進隧道'], ['水花小、不驚動魚', '音爆小、噪音低']],
+      fact: '課本連結：教師手冊提到「新幹線車頭模仿翠鳥嘴部造型，能減少噪音跟震動」。同一款列車的集電弓還模仿了貓頭鷹羽毛來降噪，可以到「仿生圖鑑」看看！',
+      svg: `
+        <svg viewBox="0 0 280 170" class="w-full h-auto" role="img" aria-label="翠鳥與流線車頭示意圖">
+          <rect x="0" y="0" width="280" height="170" rx="16" fill="#e0f2fe"/>
+          <path d="M10 112 Q 70 104, 140 112 T 270 112" fill="none" stroke="#0284c7" stroke-width="3"/>
+          <rect x="10" y="112" width="260" height="48" rx="8" fill="#bae6fd" opacity="0.65"/>
+          <circle cx="85" cy="76" r="22" fill="#0284c7"/>
+          <circle cx="72" cy="88" r="16" fill="#f97316"/>
+          <polygon points="105,74 148,80 105,86" fill="#1e293b"/>
+          <circle cx="91" cy="72" r="3" fill="#ffffff"/>
+          <path d="M160 68 L250 82 L160 96 Z" fill="#0f766e"/>
+          <rect x="150" y="68" width="16" height="28" rx="4" fill="#134e4a"/>
+          <text x="85" y="142" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">翠鳥流線喙部</text>
+          <text x="205" y="142" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">流線車頭減阻</text>
+        </svg>`
+    },
+    {
+      id: 'gecko', emoji: '🦎', short: '壁虎腳掌 → 無痕膠帶',
+      badge: '案例 02・表面微結構',
+      title: '壁虎腳掌 → 可重複使用無痕膠帶',
+      caption: '壁虎腳底佈滿數十萬根微細剛毛，靠分子之間微弱的吸引力（凡得瓦力）吸附，不需要黏膠也能牢牢抓附。',
+      problem: '壁虎需要在垂直牆面甚至天花板快速攀爬，既要抓得夠穩才不會摔落，又要能在下一秒迅速抬腳移動，不能被黏住。',
+      structure: '壁虎腳趾上有許多層疊的皮瓣，表面密佈比頭髮還細的剛毛，剛毛末端又分叉成更細的尖端。數量極多的尖端緊貼牆面時，合起來的吸引力就很強；只要改變腳趾角度就能輕鬆剝離。',
+      application: '科學家仿效壁虎剛毛製作「乾式無痕膠帶／攀爬貼片」，不殘留黏膠、可重複黏貼，還應用在爬牆機器人與太空中抓取物品的夾具。',
+      compare: [['數十萬根微細剛毛', '微細柱狀纖維膠面'], ['不分泌黏液', '不用化學黏膠'], ['轉個角度就能抬腳', '撕下不留痕、可重複用']],
+      fact: '你知道嗎？壁虎抬腳時是從腳趾尖端「捲」起來，像撕膠帶一樣一點一點剝開，所以不費力。',
+      svg: `
+        <svg viewBox="0 0 280 170" class="w-full h-auto" role="img" aria-label="壁虎剛毛示意圖">
+          <rect x="0" y="0" width="280" height="170" rx="16" fill="#fef3c7"/>
+          <rect x="20" y="122" width="240" height="14" rx="4" fill="#475569"/>
+          <g stroke="#b45309" stroke-width="2.5" fill="none" stroke-linecap="round">
+            <path d="M55 122 L50 92 L44 84 M50 92 L56 84"/><path d="M90 122 L85 92 L79 84 M85 92 L91 84"/>
+            <path d="M125 122 L120 92 L114 84 M120 92 L126 84"/><path d="M160 122 L155 92 L149 84 M155 92 L161 84"/>
+            <path d="M195 122 L190 92 L184 84 M190 92 L196 84"/><path d="M230 122 L225 92 L219 84 M225 92 L231 84"/>
+          </g>
+          <rect x="40" y="64" width="200" height="14" rx="7" fill="#d97706"/>
+          <text x="140" y="38" text-anchor="middle" font-size="12" font-weight="bold" fill="#78350f">微細剛毛陣列 → 分子吸引力無痕吸附</text>
+          <text x="140" y="156" text-anchor="middle" font-size="11" font-weight="bold" fill="#334155">不靠黏膠，靠微結構與角度控制附著與脫離</text>
+        </svg>`
+    },
+    {
+      id: 'shark', emoji: '🦈', short: '鯊魚皮 → 泳衣減阻',
+      badge: '案例 03・表面微結構',
+      title: '鯊魚皮 → 競速泳衣與抗菌表面',
+      caption: '鯊魚皮上的盾鱗具有細微溝槽，能引導水流、減少亂流，同時讓微生物不容易附著。',
+      problem: '鯊魚需要長時間在水中高速游動捕食，水流在身體表面容易產生亂流與阻力；海中的藻類與藤壺也很容易附著在表面。',
+      structure: '鯊魚皮膚覆蓋著極小、像牙齒一樣的「盾鱗」，表面有順著水流方向的細脊與溝槽，能讓水流貼著身體走、減少漩渦阻力，也讓附著物難以立足。',
+      application: '設計師把類似的微溝槽紋理用在競速泳衣布料、船底塗層，以及醫院用的抗菌貼膜表面（細菌不容易停留繁殖）。',
+      compare: [['盾鱗上的細溝槽', '泳衣布料的細紋路'], ['水流貼著身體走', '減少游泳時的水阻'], ['藻類不易附著', '抗菌、防汙表面']],
+      fact: '課本連結：教師手冊提到「仿鯊魚皮的泳衣，運動時有助減少水中的阻力」。鯊魚皮摸起來，從頭往尾滑很順，反過來摸會刮手喔！',
+      svg: `
+        <svg viewBox="0 0 280 170" class="w-full h-auto" role="img" aria-label="鯊魚盾鱗示意圖">
+          <rect x="0" y="0" width="280" height="170" rx="16" fill="#ecfdf5"/>
+          <g fill="#10b981" stroke="#065f46" stroke-width="1.5">
+            <polygon points="45,115 85,55 95,115"/><polygon points="95,115 135,55 145,115"/>
+            <polygon points="145,115 185,55 195,115"/><polygon points="195,115 235,55 245,115"/>
+          </g>
+          <path d="M35 42 L245 42" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="6 4"/>
+          <polygon points="245,42 237,37 237,47" fill="#0284c7"/>
+          <text x="140" y="28" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">水流沿微溝槽順暢通過 → 減少漩渦</text>
+          <text x="140" y="142" text-anchor="middle" font-size="12" font-weight="bold" fill="#064e3b">鯊魚盾鱗微溝槽 → 降低水阻與生物附著</text>
+        </svg>`
+    },
+    {
+      id: 'whale', emoji: '🐋', short: '座頭鯨鰭肢 → 風機葉片',
+      badge: '案例 04・流線造型',
+      title: '座頭鯨鰭肢結節 → 風力發電機葉片',
+      caption: '座頭鯨長長的鰭肢前緣有一排凸起的「結節」，看起來粗糙，其實是游泳省力的秘密。',
+      problem: '座頭鯨身體非常巨大，卻要在水中急轉彎、繞圈圍捕魚群。轉彎時如果水流從鰭肢表面「脫離」，就會失去力量（失速），身體轉不過來。',
+      structure: '鰭肢前緣一顆顆的結節，會把水流分成許多小股，讓水流更貼著鰭肢流動，不容易失速，所以大身體也能靈活轉彎。',
+      application: '工程師把風力發電機的葉片前緣做成波浪狀凸起，在風速多變時轉得更穩定。《科學少年》報導指出，這種葉片讓風機的運轉效率提高約 20%。',
+      compare: [['鰭肢前緣的結節', '葉片前緣的波浪凸起'], ['急轉彎不失速', '風向風速改變時仍穩定'], ['巨大身體也靈活', '發電更有效率']],
+      fact: '課本連結：課本提到「船槳和魚的鰭有關」。鯨魚不是魚，是用肺呼吸的哺乳動物，牠的鰭肢裡面其實有像人類手臂一樣的骨骼和關節！',
+      svg: `
+        <svg viewBox="0 0 280 170" class="w-full h-auto" role="img" aria-label="座頭鯨鰭肢與風機葉片示意圖">
+          <rect x="0" y="0" width="280" height="170" rx="16" fill="#e0e7ff"/>
+          <path d="M30 60 Q 70 40 120 62 Q 80 70 30 72 Z" fill="#334155"/>
+          <g fill="#475569"><circle cx="45" cy="57" r="4"/><circle cx="60" cy="52" r="4"/><circle cx="76" cy="50" r="4"/><circle cx="92" cy="52" r="4"/><circle cx="106" cy="56" r="4"/></g>
+          <text x="75" y="96" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e293b">鰭肢前緣結節</text>
+          <circle cx="210" cy="78" r="6" fill="#0f766e"/>
+          <path d="M210 78 L210 30 Q 220 50 214 78 Z" fill="#14b8a6"/>
+          <path d="M210 78 L252 102 Q 232 104 212 82 Z" fill="#14b8a6"/>
+          <path d="M210 78 L168 102 Q 178 84 207 80 Z" fill="#14b8a6"/>
+          <rect x="207" y="80" width="6" height="64" fill="#64748b"/>
+          <text x="210" y="160" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e293b">波浪前緣葉片</text>
+          <path d="M120 120 L160 120" stroke="#4f46e5" stroke-width="3"/><polygon points="160,120 152,115 152,125" fill="#4f46e5"/>
+        </svg>`
+    },
+    {
+      id: 'beetle', emoji: '🪲', short: '沐霧甲蟲 → 集水網',
+      badge: '案例 05・表面微結構',
+      title: '沐霧甲蟲背殼 → 沙漠霧氣集水網',
+      caption: '非洲納米比沙漠幾乎終年不下雨，沐霧甲蟲卻能在清晨「喝」到霧氣凝結的水。',
+      problem: '沙漠裡幾乎沒有雨水和河流，甲蟲要怎麼取得活下去需要的水？清晨海風吹來的濃霧，是唯一的水源。',
+      structure: '甲蟲背上的翅鞘有許多細小突起，突起容易沾水（親水），突起之間則不沾水（疏水）。甲蟲背對風把身體抬高，霧氣在突起上凝結成水滴，水滴變大後順著不沾水的路徑滑進嘴裡。',
+      application: '科學家仿照「親水點＋疏水面」的設計，做出霧氣集水網與集水板，讓乾旱地區的居民不用走很遠也能取得水。',
+      compare: [['背殼的親水小突起', '集水網上的親水細線'], ['不沾水的溝道', '把水導入水桶的管道'], ['喝到霧氣變成的水', '提供乾旱地區用水']],
+      fact: '資料來源：《科學少年》2017 年 4 月號〈動物的聰明設計〉。想一想：澎湖冬天風很大，這種集水網適合放在哪裡？',
+      svg: `
+        <svg viewBox="0 0 280 170" class="w-full h-auto" role="img" aria-label="沐霧甲蟲集水示意圖">
+          <rect x="0" y="0" width="280" height="170" rx="16" fill="#fef9c3"/>
+          <rect x="0" y="130" width="280" height="40" rx="0" fill="#fde68a"/>
+          <g transform="rotate(-25 120 105)">
+            <ellipse cx="120" cy="105" rx="58" ry="26" fill="#1f2937"/>
+            <g fill="#94a3b8"><circle cx="85" cy="96" r="4"/><circle cx="105" cy="90" r="4"/><circle cx="125" cy="88" r="4"/><circle cx="145" cy="90" r="4"/><circle cx="160" cy="97" r="4"/><circle cx="95" cy="108" r="3"/><circle cx="135" cy="104" r="3"/></g>
+            <circle cx="183" cy="108" r="10" fill="#111827"/>
+          </g>
+          <g fill="#38bdf8"><circle cx="112" cy="66" r="5"/><circle cx="135" cy="58" r="4"/><circle cx="96" cy="78" r="4"/></g>
+          <path d="M230 30 L190 50 M240 50 L200 66 M235 70 L205 82" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5 4"/>
+          <text x="232" y="24" text-anchor="middle" font-size="11" font-weight="bold" fill="#475569">霧氣</text>
+          <text x="140" y="155" text-anchor="middle" font-size="11" font-weight="bold" fill="#78350f">突起凝結水滴 → 順著背殼滑進嘴裡</text>
+        </svg>`
+    },
+    {
+      id: 'mosquito', emoji: '🦟', short: '蚊子口器 → 無痛針頭',
+      badge: '案例 06・結構與材料',
+      title: '蚊子口器 → 減痛注射針頭',
+      caption: '被蚊子叮的當下常常沒感覺，秘密藏在牠那根比頭髮還細的口器裡。',
+      problem: '蚊子吸血時如果讓動物覺得痛，馬上就會被拍死！牠必須在不被發現的情況下刺進皮膚吸血。',
+      structure: '蚊子的口器不是一根針，而是由六根細針組成。其中兩根邊緣有細小鋸齒，像鋸子一樣一點一點劃開皮膚，碰到的神經很少，所以不太痛；其他細針負責撐開皮膚、送出口水和吸血。',
+      application: '日本研究人員仿照蚊子口器，研發邊緣有鋸齒的細針頭，刺進皮膚時比一般針頭更不痛，希望幫助每天要打針的病人。',
+      compare: [['六根細針、邊緣有鋸齒', '鋸齒狀微細針頭'], ['一邊振動一邊慢慢刺入', '減少碰到的神經'], ['不被動物發現', '打針比較不痛']],
+      fact: '資料來源：《科學少年》2017 年 4 月號〈動物的聰明設計〉。仿生只學構造，不是去養蚊子喔！',
+      svg: `
+        <svg viewBox="0 0 280 170" class="w-full h-auto" role="img" aria-label="蚊子口器與鋸齒針頭示意圖">
+          <rect x="0" y="0" width="280" height="170" rx="16" fill="#fce7f3"/>
+          <rect x="0" y="108" width="280" height="62" fill="#fbcfe8"/>
+          <text x="250" y="160" text-anchor="end" font-size="10" font-weight="bold" fill="#9d174d">皮膚</text>
+          <ellipse cx="70" cy="50" rx="26" ry="14" fill="#334155"/>
+          <circle cx="98" cy="54" r="9" fill="#1e293b"/>
+          <path d="M104 60 L140 120" stroke="#1e293b" stroke-width="3"/>
+          <path d="M60 40 L40 18 M80 40 L96 16" stroke="#94a3b8" stroke-width="2"/>
+          <path d="M175 40 L175 124" stroke="#0f766e" stroke-width="5"/>
+          <path d="M172 60 l-5 4 l5 4 l-5 4 l5 4 l-5 4 l5 4 l-5 4 l5 4" fill="none" stroke="#0f766e" stroke-width="2"/>
+          <path d="M178 60 l5 4 l-5 4 l5 4 l-5 4 l5 4 l-5 4 l5 4 l-5 4" fill="none" stroke="#0f766e" stroke-width="2"/>
+          <text x="105" y="140" text-anchor="middle" font-size="11" font-weight="bold" fill="#831843">蚊子口器</text>
+          <text x="215" y="80" text-anchor="middle" font-size="11" font-weight="bold" fill="#134e4a">鋸齒細針頭</text>
+        </svg>`
+    }
+  ];
+
+  // 仿生配對卡庫（每局隨機抽 6 或 8 組）
+  const MATCH_PAIRS = [
+    { pairId: 'p1', animalName: '翠鳥鳥喙', animalEmoji: '🐦', techName: '高速列車流線車頭', techEmoji: '🚄', survivalProblem: '高速俯衝入水時減少水花與衝擊力，讓獵物不易察覺。' },
+    { pairId: 'p2', animalName: '壁虎腳掌剛毛', animalEmoji: '🦎', techName: '可重複黏貼無痕膠帶', techEmoji: '🩹', survivalProblem: '在陡峭牆面與天花板穩固攀爬，同時又能快速抬腳移動不卡住。' },
+    { pairId: 'p3', animalName: '鯊魚盾鱗溝槽', animalEmoji: '🦈', techName: '減阻泳衣與抗菌表面', techEmoji: '🏊', survivalProblem: '減少水中游動時的亂流阻力，並讓藻類、寄生蟲難以附著。' },
+    { pairId: 'p4', animalName: '蓮葉表面蠟質微凸起', animalEmoji: '🪷', techName: '自潔防水建築塗料', techEmoji: '🏠', survivalProblem: '讓水珠滾動時帶走灰塵與泥巴，保持葉面乾淨以利光合作用（植物也能當老師）。' },
+    { pairId: 'p5', animalName: '蜂巢六邊形結構', animalEmoji: '🐝', techName: '輕量高強度航太蜂巢板', techEmoji: '✈️', survivalProblem: '用最少的蜂蠟蓋出最穩固、空間利用率最高的儲蜜與育幼空間。' },
+    { pairId: 'p6', animalName: '座頭鯨鰭肢結節', animalEmoji: '🐋', techName: '風力發電機波浪葉片', techEmoji: '🌬️', survivalProblem: '急轉彎時讓水流貼著鰭肢不失速，龐大身軀也能靈活圍捕魚群。' },
+    { pairId: 'p7', animalName: '蝙蝠回聲定位', animalEmoji: '🦇', techName: '超音波導盲杖', techEmoji: '🦯', survivalProblem: '在漆黑的夜晚與山洞中，靠聽回音判斷障礙物與獵物的位置。' },
+    { pairId: 'p8', animalName: '沐霧甲蟲背殼突起', animalEmoji: '🪲', techName: '沙漠霧氣集水網', techEmoji: '💧', survivalProblem: '在幾乎不下雨的沙漠，收集霧氣凝結的水滴來喝。' },
+    { pairId: 'p9', animalName: '蚊子鋸齒口器', animalEmoji: '🦟', techName: '減痛注射針頭', techEmoji: '💉', survivalProblem: '刺進皮膚吸血時不被動物察覺，避免被拍死。' },
+    { pairId: 'p10', animalName: '鴨子腳上的蹼', animalEmoji: '🦆', techName: '潛水蛙鞋', techEmoji: '🤿', survivalProblem: '划水時腳掌面積變大，推動更多水，游得更快更省力。' },
+    { pairId: 'p11', animalName: '章魚腕足吸盤', animalEmoji: '🐙', techName: '吸盤掛勾與吸盤夾', techEmoji: '🪝', survivalProblem: '在水中岩石上牢牢吸附、爬行，並抓住滑溜的獵物。' },
+    { pairId: 'p12', animalName: '貓頭鷹羽毛鋸齒邊', animalEmoji: '🦉', techName: '新幹線降噪集電弓', techEmoji: '🚅', survivalProblem: '飛行時把空氣打散成小渦流，幾乎無聲地接近獵物。' },
+    { pairId: 'p13', animalName: '白蟻丘通風孔道', animalEmoji: '🐜', techName: '免冷氣自然通風大樓', techEmoji: '🏢', survivalProblem: '在炎熱的草原上，讓蟻巢裡的溫度保持穩定，培養食物用的真菌。' }
+  ];
+
+  // 仿生圖鑑：20 種案例
+  const PRINCIPLES = {
+    shape:   { name: '流線造型', cls: 'p-shape',   desc: '用形狀減少空氣或水的阻力、產生升力' },
+    surface: { name: '表面微結構', cls: 'p-surface', desc: '肉眼看不到的細毛、溝槽、突起' },
+    move:    { name: '划水與抓附', cls: 'p-move',    desc: '推動水、吸住或抓住物體' },
+    sense:   { name: '感測與訊號', cls: 'p-sense',   desc: '在黑暗或遠處「看見」東西' },
+    build:   { name: '結構與材料', cls: 'p-build',   desc: '用巧妙的形狀做出又輕又強的構造' }
+  };
+  const HABITATS = ['全部', '水中', '天空', '陸地', '昆蟲與小生物', '植物'];
+
+  const GALLERY = [
+    { a: '翠鳥', e: '🐦', part: '細長錐形鳥喙', tech: '新幹線 500 系流線車頭', te: '🚄', p: 'shape', h: '天空', how: '鳥喙讓水慢慢分開，車頭讓空氣慢慢被推開，進隧道時音爆變小。', book: true },
+    { a: '鳥類', e: '🕊️', part: '翅膀外形與飛行方式', tech: '飛機機翼', te: '✈️', p: 'shape', h: '天空', how: '翅膀上方彎、下方平，空氣流過時產生向上的升力。課本：「飛機是模仿翅膀的外形構造和鳥類運動方式」。', book: true },
+    { a: '草原雕', e: '🦅', part: '翼尖向上翹的羽毛', tech: '飛機翼尖小翼', te: '🛫', p: 'shape', h: '天空', how: '翼尖羽毛上翹能打散翼尖的漩渦氣流，短翅膀也有大升力。大型客機的翼尖因此做出向上的「小翼」。', book: false },
+    { a: '貓頭鷹', e: '🦉', part: '羽毛邊緣的細鋸齒', tech: '新幹線降噪集電弓', te: '🚅', p: 'surface', h: '天空', how: '鋸齒把空氣打散成很小的渦流，飛行幾乎沒有聲音。列車頂端的集電弓加上類似的小凸起，噪音大減。', book: false },
+    { a: '座頭鯨', e: '🐋', part: '鰭肢前緣的結節', tech: '波浪前緣風機葉片', te: '🌬️', p: 'shape', h: '水中', how: '結節讓水流貼著鰭肢，急轉彎不失速；風機葉片模仿後，運轉效率提高約 20%。', book: false },
+    { a: '魚群', e: '🐟', part: '成群游動借力的隊形', tech: '緊密排列的直立式風機', te: '🌀', p: 'shape', h: '水中', how: '後面的魚借前面魚擺尾的水流省力；直立式風機緊密排列，前一台的氣流幫忙帶動後一台。', book: false },
+    { a: '鯊魚', e: '🦈', part: '盾鱗上的細溝槽', tech: '競速泳衣、抗菌貼膜', te: '🏊', p: 'surface', h: '水中', how: '溝槽讓水流貼著身體走、減少漩渦，也讓細菌和藻類不易附著。', book: true },
+    { a: '魚', e: '🐠', part: '胸鰭與腹鰭', tech: '船槳', te: '🛶', p: 'move', h: '水中', how: '鰭和槳都是用扁平的面向後推水，水的反作用力讓身體或船前進。課本：「船槳和魚的鰭有關嗎？」', book: true },
+    { a: '鴨子、青蛙', e: '🦆', part: '腳趾之間的蹼', tech: '蛙鞋', te: '🤿', p: 'move', h: '水中', how: '蹼張開讓腳掌面積變大，一次推動更多水。課本：「蛙鞋的靈感來自動物的蹼」。', book: true },
+    { a: '章魚', e: '🐙', part: '腕足上的吸盤', tech: '吸盤掛勾、工業吸盤夾', te: '🪝', p: 'move', h: '水中', how: '吸盤貼緊後把裡面的空間撐大，外面的水壓或氣壓就把它壓緊。章魚沒有骨骼，靠腕足肌肉和吸盤爬行。', book: true },
+    { a: '壁虎', e: '🦎', part: '腳底數十萬根剛毛', tech: '乾式無痕膠帶、爬牆機器人', te: '🩹', p: 'surface', h: '陸地', how: '超多細毛緊貼牆面，靠分子間吸引力附著，轉個角度就能剝開。', book: false },
+    { a: '啄木鳥', e: '🐦‍⬛', part: '頭骨與舌骨的吸震構造', tech: '減震安全帽、精密儀器防震盒', te: '⛑️', p: 'build', h: '陸地', how: '啄木頭時頭骨裡的海綿狀骨頭和繞著頭的舌骨分散衝擊力，大腦不容易受傷。', book: false },
+    { a: '貓', e: '🐈', part: '眼睛後方的反光層', tech: '道路反光道釘（貓眼）', te: '🛣️', p: 'sense', h: '陸地', how: '貓眼在夜裡會把光反射回去而發亮；道路上的反光道釘把車燈光反射回駕駛眼中，夜間更安全。', book: false },
+    { a: '蝙蝠', e: '🦇', part: '發出超音波、聽回音', tech: '超音波導盲杖、倒車雷達', te: '🦯', p: 'sense', h: '天空', how: '聲音碰到東西會反彈，回音越快回來表示越近。倒車雷達用的是相同原理，導盲杖更直接以蝙蝠為靈感。', book: false },
+    { a: '沐霧甲蟲', e: '🪲', part: '背殼的親水突起', tech: '霧氣集水網', te: '💧', p: 'surface', h: '昆蟲與小生物', how: '突起沾水、溝道不沾水，霧氣凝成水滴後滑進嘴裡；集水網用同樣原理收集飲用水。', book: false },
+    { a: '蚊子', e: '🦟', part: '六根細針組成的口器', tech: '減痛鋸齒針頭', te: '💉', p: 'build', h: '昆蟲與小生物', how: '鋸齒邊緣一點一點劃開皮膚，碰到的神經少，所以不痛。', book: false },
+    { a: '蜜蜂', e: '🐝', part: '六邊形蜂巢', tech: '飛機、高鐵的蜂巢板', te: '✈️', p: 'build', h: '昆蟲與小生物', how: '六邊形可以緊密排列、沒有空隙，用最少材料做出最堅固的結構。', book: false },
+    { a: '閃蝶', e: '🦋', part: '翅膀鱗片的層狀構造', tech: '不用染料的結構色纖維', te: '👗', p: 'build', h: '昆蟲與小生物', how: '藍色不是色素，而是很多層細微構造反射光線產生的「結構色」，永遠不會褪色。', book: false },
+    { a: '白蟻', e: '🐜', part: '蟻丘內的通風孔道', tech: '辛巴威東門購物中心自然通風', te: '🏢', p: 'build', h: '昆蟲與小生物', how: '熱空氣從高處排出、涼空氣從下方進入，大樓不用傳統冷氣也能保持涼爽。', book: false },
+    { a: '蓮花', e: '🪷', part: '葉面的蠟質微凸起', tech: '自潔防水塗料、不沾水布料', te: '🏠', p: 'surface', h: '植物', how: '水珠在微凸起上變成圓球滾動，順便把灰塵帶走（蓮花效應）。植物也是仿生的老師！', book: false }
+  ];
+
+  // 6 關追捕反派仿生裝備任務
+  const CHASE_MISSIONS = [
+    {
+      tag: '關卡 1・水下高速追擊', title: '反派潛入深海水道，水阻讓巡邏艇慢了下來！',
+      desc: '反派駕駛水下推進器快速逃離，你的巡邏艇需要減少水流阻力並防止海藻附著。',
+      hint: '想想哪種海洋生物靠皮膚微結構降低水阻？', scene: 'from-slate-900 via-sky-900 to-cyan-900',
+      options: [
+        { label: '鯊魚盾鱗微溝槽塗層', detail: '引導水流貼合船身、減少漩渦阻力', correct: true, feedback: '追上了！鯊魚盾鱗的微溝槽有效降低水阻，巡邏艇瞬間加速逼近反派！' },
+        { label: '厚重毛毯覆蓋船身', detail: '增加表面厚度與吸水性', correct: false, feedback: '糟糕！厚重布料吸飽水後變重又增加阻力，反派拉開了距離。' },
+        { label: '方形巨大擋水板', detail: '正面迎水擴大面積', correct: false, feedback: '阻力太大啦！平坦大面積會產生強烈水阻，速度跟不上。' }
+      ]
+    },
+    {
+      tag: '關卡 2・垂直玻璃大樓攀升', title: '反派爬上光滑玻璃摩天大樓頂樓！',
+      desc: '玻璃表面非常光滑，你需要能穩固抓附、又能快速抬腳移動的攀爬裝備。',
+      hint: '哪種爬蟲類能在垂直光滑表面自如行走？', scene: 'from-slate-900 via-slate-700 to-indigo-900',
+      options: [
+        { label: '壁虎剛毛仿生攀爬墊', detail: '微細剛毛產生分子吸引力，角度一轉即可抬腳', correct: true, feedback: '漂亮命中！仿壁虎剛毛讓攀爬器抓穩玻璃又步步靈活，成功追上樓頂！' },
+        { label: '永久性強力工業膠水', detail: '黏上就再也拔不下來', correct: false, feedback: '黏太死啦！雖然不會掉，但偵探載具根本無法往前移動！' },
+        { label: '光滑鐵片底座', detail: '完全平整的金屬底板', correct: false, feedback: '滑溜溜的！光滑鐵片在玻璃上缺乏抓地力，直接滑下來了。' }
+      ]
+    },
+    {
+      tag: '關卡 3・狹窄地下隧道衝刺', title: '反派鑽進長長的地下高速鐵道隧道！',
+      desc: '在密閉隧道中高速前進時，車頭推擠空氣會產生巨大氣壓波與噪音，必須流線破風。',
+      hint: '哪種鳥類俯衝入水時能安靜俐落地切開水面？', scene: 'from-slate-950 via-stone-800 to-slate-900',
+      options: [
+        { label: '翠鳥流線喙型車頭', detail: '細長錐形切開空氣，減少阻力與音爆', correct: true, feedback: '精準出擊！翠鳥喙部啟發的流線車頭平順切開氣流，順利追上反派列車！' },
+        { label: '扁平方形貨櫃車頭', detail: '垂直平面直接撞擊空氣', correct: false, feedback: '氣流被死死擋住，風阻飆升，追擊速度大幅落後！' },
+        { label: '巨大降落傘張開', detail: '在車頭前方展開布傘', correct: false, feedback: '降落傘會把車子往後拉住，反派趁機溜走了！' }
+      ]
+    },
+    {
+      tag: '關卡 4・濃煙漆黑山洞', title: '反派放出煙霧彈，躲進漆黑的山洞！',
+      desc: '洞裡伸手不見五指，還瀰漫著濃煙，燈光一照全是白茫茫的煙。你要怎麼找到岩壁和反派的位置？',
+      hint: '哪種會飛的動物天黑後才出門，靠「耳朵」看世界？', scene: 'from-black via-slate-900 to-violet-950',
+      options: [
+        { label: '強力探照燈', detail: '把燈光開到最亮', correct: false, feedback: '光線被濃煙反射，眼前一片白茫茫，差點撞上岩壁！' },
+        { label: '蝙蝠超音波回聲感測器', detail: '發出超音波，用回音判斷距離與方向', correct: true, feedback: '抓到位置了！超音波穿過煙霧，回音告訴你反派就在前方 10 公尺！' },
+        { label: '大聲播放音樂嚇反派', detail: '用喇叭製造噪音', correct: false, feedback: '音樂太吵，你什麼回音都聽不到，反派趁亂跑了。' }
+      ]
+    },
+    {
+      tag: '關卡 5・缺水沙漠長征', title: '反派逃進沙漠，你的水壺快喝光了！',
+      desc: '這片沙漠幾乎終年不下雨，只有清晨會從海上吹來濃霧。你需要能在路上補充水分的裝備。',
+      hint: '非洲納米比沙漠有一種甲蟲，清晨會把背部抬高面向霧氣…', scene: 'from-amber-900 via-orange-800 to-yellow-700',
+      options: [
+        { label: '大海綿放在地上等下雨', detail: '下雨時吸收雨水', correct: false, feedback: '這裡幾乎不下雨，海綿曬得乾巴巴，你口渴到走不動了。' },
+        { label: '黑色塑膠布蓋住車子', detail: '把車子包起來防曬', correct: false, feedback: '黑色布吸熱，車裡變得像烤箱，還是沒有水喝。' },
+        { label: '沐霧甲蟲仿生集水網', detail: '親水點凝結霧氣、疏水溝導流進水桶', correct: true, feedback: '清晨收集了滿滿一桶水！補足水分後，你一路追到沙漠邊緣！' }
+      ]
+    },
+    {
+      tag: '關卡 6・泥濘沼澤與急轉彎', title: '最後關頭！反派衝進泥巴沼澤並連續急轉彎！',
+      desc: '載具既要避免泥巴沾附卡住感測器，又要在急轉彎時保持靈活不失速。',
+      hint: '結合「蓮葉不沾水／泥」與「座頭鯨結節不失速」的仿生智慧！', scene: 'from-emerald-950 via-lime-900 to-stone-800',
+      options: [
+        { label: '海綿吸泥輪胎', detail: '讓輪胎吸滿泥巴增加重量', correct: false, feedback: '輪胎吸滿泥巴變得沉重又打滑，陷入沼澤動彈不得。' },
+        { label: '蓮葉超疏水防泥表層＋鯨鰭結節導流', detail: '泥水滾落不殘留，轉彎時水流不易分離失速', correct: true, feedback: '任務大成功！仿生偵探成功逮捕反派，守護了城市安全！' },
+        { label: '完全取消轉向翼', detail: '只靠直衝不控制方向', correct: false, feedback: '缺乏導流與轉向控制，在急彎處衝出軌道了！' }
+      ]
+    }
+  ];
+
+  // 闖關小測驗 10 題
+  const QUIZ = [
+    { q: '仿生偵探的思考順序，哪一個是正確的？', opts: ['人類發明 → 動物外型 → 好不好看', '生存難題 → 關鍵構造 → 人類發明', '動物名字 → 顏色 → 價錢'], a: 1, why: '先找動物遇到的生存難題，再找牠解決難題的構造，最後才轉化成人類發明。' },
+    { q: '新幹線把車頭做成像翠鳥的嘴，主要是為了解決什麼問題？', opts: ['讓車子看起來像鳥比較可愛', '減少進出隧道時的音爆和空氣阻力', '讓車子可以開進水裡'], a: 1, why: '翠鳥喙讓水慢慢分開、水花小；車頭讓空氣慢慢被推開，隧道音爆就變小。' },
+    { q: '壁虎可以倒掛在天花板上，靠的是什麼？', opts: ['腳底會分泌強力膠水', '腳底有數十萬根超細的剛毛', '腳底有吸盤會抽真空'], a: 1, why: '壁虎腳底沒有膠水也沒有吸盤，是靠超多細剛毛產生分子間的吸引力。' },
+    { q: '下面哪一個「不是」仿生？', opts: ['模仿蹼做成的蛙鞋', '用綿羊毛織成的毛衣', '模仿鯊魚皮做成的泳衣'], a: 1, why: '毛衣是直接使用動物資源（課本 3-1），仿生是模仿動物的構造或運動方式（課本 3-2）。' },
+    { q: '章魚沒有骨骼和關節，牠是怎麼在水中移動的？', opts: ['用腕足的肌肉，加上吸盤吸附岩石', '用骨骼撐起身體走路', '靠鰓噴氣飛起來'], a: 0, why: '課本 1-2：章魚利用肌肉構成的腕足游水或爬行，吸盤則讓牠吸附在岩石上。人類還依此做出吸盤。' },
+    { q: '蝙蝠在漆黑的山洞裡飛行也不會撞牆，是因為？', opts: ['蝙蝠的眼睛會發光', '蝙蝠會發出超音波，再聽回音判斷距離', '蝙蝠記得每一條路'], a: 1, why: '這叫「回聲定位」。倒車雷達用相同原理，科學家也以蝙蝠為靈感做出超音波導盲杖。' },
+    { q: '沙漠裡的沐霧甲蟲是怎麼取得水的？', opts: ['挖洞找地下水', '背殼上的突起讓霧氣凝結成水滴，再滑進嘴裡', '吃仙人掌喝汁液'], a: 1, why: '背殼的突起容易沾水、溝道不沾水，霧氣凝成水滴後順著溝道流到嘴邊。' },
+    { q: '仿照蚊子口器做出的新針頭，最大的好處是？', opts: ['打針比較不痛', '可以吸更多血', '針頭變得更粗更堅固'], a: 0, why: '蚊子口器邊緣有細鋸齒，刺入時碰到的神經少；仿生針頭也讓病人打針比較不痛。' },
+    { q: '座頭鯨鰭肢前緣一顆顆的「結節」，被工程師用在哪裡？', opts: ['風力發電機的葉片', '汽車的輪胎', '冰箱的門'], a: 0, why: '結節讓水流貼著鰭肢不失速；做成波浪前緣的風機葉片，運轉更穩定、更有效率。' },
+    { q: '小明做了一個「長得很像鯊魚」的玩具船，但游起來阻力一樣大。這算成功的仿生嗎？', opts: ['算，只要外型像鯊魚就好', '不算，因為沒有學到鯊魚減少阻力的構造原理', '算，因為顏色也一樣'], a: 1, why: '仿生重視的是「構造原理能不能解決問題」，不是外型像不像。' }
+  ];
+
+  // ==================== 2. 狀態管理 ====================
+
+  let currentCaseIndex = 0;
+  let revealedSteps = 1;
+  let timerSeconds = 15 * 60;
+  let timerInterval = null;
+
+  let activePairs = [];
+  let deckCards = [];
+  let flippedIndices = [];
+  let matchedPairIds = new Set();
+  let attempts = 0;
+  let isCheckingPair = false;
+  let pendingExplanationPair = null;
+  let gameScore = 0;
+
+  let chaseIndex = 0;
+  let chaseScore = 0;
+  let chaseAnswered = false;
+  const CHASE_POINTS = 20;
+
+  let galleryPrinciple = 'all';
+  let galleryHabitat = '全部';
+
+  let quizIndex = 0;
+  let quizCorrect = 0;
+  let quizAnswers = [];
+  let quizRecorded = false;
+
+  const shuffle = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  // ==================== 3. 介面切換與通知 ====================
+
+  const STAGES = ['intro', 'game', 'chase', 'gallery', 'quiz', 'invent', 'board', 'cards'];
+  const TAB_BASE = 'stage-btn px-3.5 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap flex items-center gap-1.5 shrink-0 ';
+
+  function switchStage(stageName, fromHash) {
+    if (!STAGES.includes(stageName)) stageName = 'intro';
+    STAGES.forEach((s) => {
+      document.getElementById(`stage-${s}`).classList.toggle('hidden', s !== stageName);
+      const btn = document.getElementById(`tab-${s}`);
+      btn.setAttribute('aria-current', s === stageName ? 'page' : 'false');
+      if (s === stageName) btn.className = TAB_BASE + 'bg-emerald-700 text-white shadow';
+      else if (s === 'cards') btn.className = TAB_BASE + 'bg-amber-100 text-amber-900 hover:bg-amber-200';
+      else if (s === 'board') btn.className = TAB_BASE + 'bg-rose-100 text-rose-900 hover:bg-rose-200';
+      else if (['gallery', 'quiz', 'invent'].includes(s)) btn.className = TAB_BASE + 'bg-sky-50 text-sky-900 hover:bg-sky-100';
+      else btn.className = TAB_BASE + 'bg-slate-100 text-slate-700 hover:bg-slate-200';
+    });
+    const active = document.getElementById(`tab-${stageName}`);
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (stageName === 'board') { renderProgress(); loadLeaderboard(); }
+    if (!fromHash) {
+      try { history.replaceState(null, '', '#' + stageName); } catch (e) {}
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function showToast(message, type = 'info') {
+    const banner = document.getElementById('toast-banner');
+    const inner = document.getElementById('toast-inner');
+    document.getElementById('toast-message').textContent = message;
+    const base = 'rounded-2xl px-4 py-3 text-sm font-semibold shadow-sm border flex items-center justify-between gap-3 ';
+    if (type === 'success') inner.className = base + 'bg-emerald-50 border-emerald-300 text-emerald-950';
+    else if (type === 'warn') inner.className = base + 'bg-amber-50 border-amber-300 text-amber-950';
+    else inner.className = base + 'bg-sky-50 border-sky-300 text-sky-950';
+    banner.classList.remove('hidden');
+  }
+  function hideToast() { document.getElementById('toast-banner').classList.add('hidden'); }
+
+  // 慶祝彩帶（尊重減少動態設定）
+  function celebrate() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const c = document.getElementById('confetti');
+    const ctx = c.getContext('2d');
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    const colors = ['#1f7a5a', '#1b6fa8', '#e8a33a', '#e2614b', '#7c3aed'];
+    const bits = Array.from({ length: 120 }, () => ({
+      x: Math.random() * c.width, y: -20 - Math.random() * c.height * 0.4,
+      w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+      vy: 2 + Math.random() * 3, vx: -1.5 + Math.random() * 3,
+      r: Math.random() * Math.PI, vr: -0.2 + Math.random() * 0.4,
+      col: colors[Math.floor(Math.random() * colors.length)]
+    }));
+    let frame = 0;
+    (function tick() {
+      ctx.clearRect(0, 0, c.width, c.height);
+      bits.forEach((b) => {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r);
+        ctx.fillStyle = b.col; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
+      });
+      if (++frame < 150) requestAnimationFrame(tick); else ctx.clearRect(0, 0, c.width, c.height);
+    })();
+  }
+
+  // ==================== 4. 第一階段：案例拆解與計時器 ====================
+
+  function updateTimerDisplay() {
+    const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+    const secs = String(timerSeconds % 60).padStart(2, '0');
+    document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+  }
+  function toggleTimer() {
+    const btn = document.getElementById('timer-toggle-btn');
+    if (timerInterval) {
+      clearInterval(timerInterval); timerInterval = null; btn.textContent = '繼續計時';
+    } else {
+      btn.textContent = '暫停計時';
+      timerInterval = setInterval(() => {
+        if (timerSeconds > 0) { timerSeconds--; updateTimerDisplay(); }
+        else {
+          clearInterval(timerInterval); timerInterval = null; btn.textContent = '開始計時';
+          showToast('本階段時間到！可以準備進入下一個教學活動囉。', 'warn');
+        }
+      }, 1000);
+    }
+  }
+  function resetTimer(minutes) {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    timerSeconds = minutes * 60; updateTimerDisplay();
+    document.getElementById('timer-toggle-btn').textContent = '開始計時';
+  }
+
+  function renderCaseSelector() {
+    const box = document.getElementById('case-selector');
+    box.innerHTML = '';
+    CASE_STUDIES.forEach((c, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'case-pill px-4 py-2.5 rounded-2xl text-sm font-bold transition ' +
+        (idx === currentCaseIndex ? 'bg-sky-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+      b.setAttribute('aria-pressed', idx === currentCaseIndex ? 'true' : 'false');
+      b.textContent = `${c.emoji} ${c.short}`;
+      b.onclick = () => selectCase(idx);
+      box.appendChild(b);
+    });
+  }
+
+  function selectCase(index) {
+    currentCaseIndex = index; revealedSteps = 1;
+    renderCaseSelector(); renderCaseDetail();
+  }
+
+  function renderCaseDetail() {
+    const item = CASE_STUDIES[currentCaseIndex];
+    document.getElementById('case-title').textContent = item.title;
+    document.getElementById('case-badge').textContent = item.badge;
+    document.getElementById('case-svg-box').innerHTML = item.svg;
+    document.getElementById('case-visual-caption').textContent = item.caption;
+
+    document.getElementById('step-box-1').classList.remove('opacity-40');
+    document.getElementById('step-text-1').textContent = item.problem;
+
+    const steps = [
+      [2, item.structure, '（點選「揭露下一步拆解」查看關鍵構造）'],
+      [3, item.application, '（點選「揭露下一步拆解」查看仿生應用）']
+    ];
+    steps.forEach(([n, text, placeholder]) => {
+      const box = document.getElementById(`step-box-${n}`);
+      const p = document.getElementById(`step-text-${n}`);
+      const shown = revealedSteps >= n;
+      box.classList.toggle('opacity-40', !shown);
+      p.textContent = shown ? text : placeholder;
+    });
+
+    // 對照表：揭露到第 3 步才顯示右欄
+    const compare = document.getElementById('case-compare');
+    compare.innerHTML = '';
+    item.compare.forEach(([animal, tech]) => {
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-2';
+      row.innerHTML = `
+        <div class="px-3 py-2 bg-emerald-50/60 text-emerald-950 font-bold">${animal}</div>
+        <div class="px-3 py-2 bg-sky-50/60 font-bold ${revealedSteps >= 3 ? 'text-sky-950' : 'text-slate-300'}">${revealedSteps >= 3 ? tech : '？'}</div>`;
+      compare.appendChild(row);
+    });
+
+    const fact = document.getElementById('case-fact');
+    if (revealedSteps >= 3) {
+      markCaseDone(item.id);
+      fact.classList.remove('hidden');
+      fact.innerHTML = `<span class="font-black text-sky-900">偵探筆記：</span>${item.fact}`;
+    } else fact.classList.add('hidden');
+
+    const btn = document.getElementById('reveal-step-btn');
+    if (revealedSteps < 3) {
+      btn.textContent = `揭露第 ${revealedSteps + 1} 步拆解`;
+      btn.disabled = false; btn.classList.remove('opacity-50', 'cursor-not-allowed');
+    } else if (currentCaseIndex < CASE_STUDIES.length - 1) {
+      btn.textContent = '下一個案例 →';
+      btn.disabled = false; btn.classList.remove('opacity-50', 'cursor-not-allowed');
+    } else {
+      btn.textContent = '六個案例都拆解完成！';
+      btn.disabled = true; btn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+  }
+
+  function revealNextStep() {
+    if (revealedSteps < 3) { revealedSteps++; renderCaseDetail(); }
+    else if (currentCaseIndex < CASE_STUDIES.length - 1) selectCase(currentCaseIndex + 1);
+  }
+
+  function answerMisconception(which, choseWrong) {
+    const box = document.getElementById(`misconception-feedback-${which}`);
+    box.classList.remove('hidden');
+    if (which === 1) {
+      box.innerHTML = !choseWrong
+        ? '✅ <strong>完全正確！</strong>仿生科技的核心是模仿自然界的「策略與構造」來解決問題，而不是單純模仿外型。'
+        : '💡 <strong>再想一想：</strong>如果只長得像卻無法解決問題，就不算成功的仿生應用喔！仿生科技重視的是「動物如何解決難題的構造原理」。';
+    } else {
+      box.innerHTML = !choseWrong
+        ? '✅ <strong>答對了！</strong>直接使用動物的毛、皮、肉，是課本 3-1「動物與我們的生活」的動物資源；仿生不直接使用生物，而是模仿牠們的構造或運動方式（課本 3-2）。'
+        : '💡 <strong>再想一想：</strong>毛衣用的就是羊身上真的毛，這是「利用動物資源」。仿生是學習構造原理，例如模仿北極熊中空毛髮做出保暖纖維，才算仿生。';
+    }
+  }
+
+  // ==================== 5. 第二階段：仿生配對翻牌 ====================
+
+  function renderGameScore() {
+    document.getElementById('game-score').textContent = `${gameScore} 分`;
+    const best = progress.game.best;
+    document.getElementById('game-best').textContent = best == null ? '—' : `${best} 分`;
+  }
+
+  let gameLog = [];
+  function initMatchingGame() {
+    gameLog = [];
+    flippedIndices = []; matchedPairIds.clear(); attempts = 0;
+    isCheckingPair = false; pendingExplanationPair = null;
+    document.getElementById('explain-prompt-box').classList.add('hidden');
+
+    const count = parseInt(document.getElementById('pair-count').value, 10) || 6;
+    activePairs = shuffle(MATCH_PAIRS).slice(0, count);
+
+    const rawCards = [];
+    activePairs.forEach((pair) => {
+      rawCards.push({ uid: `${pair.pairId}-animal`, pairId: pair.pairId, side: 'animal', badge: '生物構造', title: pair.animalName, emoji: pair.animalEmoji, pairData: pair });
+      rawCards.push({ uid: `${pair.pairId}-tech`, pairId: pair.pairId, side: 'tech', badge: '人類發明', title: pair.techName, emoji: pair.techEmoji, pairData: pair });
+    });
+    deckCards = shuffle(rawCards);
+    gameScore = 0;
+    updateMatchStats(); renderGameScore(); renderCardsGrid();
+  }
+
+  function updateMatchStats() {
+    document.getElementById('match-progress').textContent = `${matchedPairIds.size} / ${activePairs.length} 組`;
+    document.getElementById('attempt-count').textContent = `${attempts} 次`;
+  }
+
+  function renderCardsGrid() {
+    const grid = document.getElementById('cards-grid');
+    grid.innerHTML = '';
+    deckCards.forEach((card, idx) => {
+      const isFlipped = flippedIndices.includes(idx);
+      const isMatched = matchedPairIds.has(card.pairId);
+      const wrapper = document.createElement('button');
+      wrapper.type = 'button';
+      wrapper.setAttribute('aria-label', isFlipped || isMatched ? `${card.badge}：${card.title}` : `翻開第 ${idx + 1} 張卡`);
+      wrapper.className = `flip-card perspective-1000 h-40 sm:h-44 w-full text-left focus:outline-none ${isFlipped ? 'is-flipped' : ''} ${isMatched ? 'is-matched' : ''}`;
+      wrapper.onclick = () => handleCardClick(idx);
+
+      const frontColor = card.side === 'animal'
+        ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white'
+        : 'bg-gradient-to-br from-sky-600 to-indigo-700 text-white';
+      const backBorder = isMatched ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-300' : 'border-slate-200 bg-white';
+
+      wrapper.innerHTML = `
+        <div class="flip-card-inner rounded-2xl shadow-sm">
+          <div class="flip-face rounded-2xl ${frontColor} p-4 flex flex-col items-center justify-center gap-2 shadow">
+            <span class="num text-[11px] font-bold tracking-widest px-2.5 py-0.5 rounded-full bg-white/20">#${idx + 1}</span>
+            <span class="text-3xl" aria-hidden="true">${card.side === 'animal' ? '🔍' : '⚙️'}</span>
+            <span class="text-xs font-semibold opacity-90">${card.side === 'animal' ? '生物構造卡' : '人類發明卡'}</span>
+          </div>
+          <div class="flip-face flip-face-back rounded-2xl border-2 ${backBorder} p-3.5 sm:p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-black px-2 py-0.5 rounded-full ${card.side === 'animal' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'}">${card.badge}</span>
+              ${isMatched ? '<span class="text-xs font-black text-emerald-700">✓ 已配對</span>' : ''}
+            </div>
+            <div class="my-auto text-center space-y-1">
+              <div class="text-4xl" aria-hidden="true">${card.emoji}</div>
+              <div class="text-sm sm:text-base font-black text-slate-900 leading-snug">${card.title}</div>
+            </div>
+            <div class="text-[11px] text-slate-400 text-center">${card.side === 'animal' ? '尋找對應的人類發明' : '尋找對應的生物構造'}</div>
+          </div>
+        </div>`;
+      grid.appendChild(wrapper);
+    });
+  }
+
+  function handleCardClick(index) {
+    if (isCheckingPair || pendingExplanationPair) {
+      if (pendingExplanationPair) showToast('請先選出這組配對解決的生存難題，再繼續翻牌喔！', 'warn');
+      return;
+    }
+    if (flippedIndices.includes(index) || matchedPairIds.has(deckCards[index].pairId)) return;
+
+    flippedIndices.push(index);
+    renderCardsGrid();
+
+    if (flippedIndices.length === 2) {
+      attempts++; updateMatchStats(); isCheckingPair = true;
+      const [firstIdx, secondIdx] = flippedIndices;
+      const firstCard = deckCards[firstIdx];
+      const secondCard = deckCards[secondIdx];
+
+      if (firstCard.pairId === secondCard.pairId && firstCard.side !== secondCard.side) {
+        setTimeout(() => {
+          matchedPairIds.add(firstCard.pairId);
+          flippedIndices = []; isCheckingPair = false;
+          pendingExplanationPair = firstCard.pairData;
+          updateMatchStats(); renderCardsGrid();
+          showExplainQuestion(firstCard.pairData);
+        }, 420);
+      } else {
+        setTimeout(() => {
+          const grid = document.getElementById('cards-grid');
+          [firstIdx, secondIdx].forEach((i) => grid.children[i] && grid.children[i].classList.add('shake'));
+        }, 500);
+        setTimeout(() => { flippedIndices = []; isCheckingPair = false; renderCardsGrid(); }, 950);
+      }
+    }
+  }
+
+  function showExplainQuestion(pair) {
+    const box = document.getElementById('explain-prompt-box');
+    box.classList.remove('hidden');
+    document.getElementById('explain-question-text').textContent =
+      `「${pair.animalName}」⇄「${pair.techName}」：這個構造幫動物解決了什麼生存難題？`;
+    const fb = document.getElementById('explain-feedback');
+    fb.classList.add('hidden');
+    const others = shuffle(MATCH_PAIRS.filter((p) => p.pairId !== pair.pairId)).slice(0, 2);
+    const choices = shuffle([pair, ...others]);
+    const wrap = document.getElementById('explain-options');
+    wrap.innerHTML = '';
+    choices.forEach((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'explain-opt rounded-xl border-2 border-amber-200 bg-white hover:border-amber-500 p-3 text-left text-sm font-bold text-slate-800 transition';
+      b.textContent = c.survivalProblem;
+      b.onclick = () => answerExplain(c.pairId === pair.pairId, b, pair);
+      wrap.appendChild(b);
+    });
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function answerExplain(ok, btn, pair) {
+    if (!pendingExplanationPair) return;
+    const pts = ok ? 10 : 5;
+    gameScore += pts;
+    gameLog.push({ pair: pair.animalName, ok });
+    pendingExplanationPair = null;
+    document.querySelectorAll('.explain-opt').forEach((b) => {
+      b.disabled = true;
+      if (b.textContent === pair.survivalProblem) b.className = 'explain-opt rounded-xl border-2 border-emerald-500 bg-emerald-50 p-3 text-left text-sm font-bold text-emerald-950';
+      else b.classList.add('opacity-40');
+    });
+    if (!ok) btn.className = 'explain-opt rounded-xl border-2 border-rose-400 bg-rose-50 p-3 text-left text-sm font-bold text-rose-900 shake';
+    const fb = document.getElementById('explain-feedback');
+    fb.classList.remove('hidden');
+    fb.className = 'text-sm font-bold ' + (ok ? 'text-emerald-800' : 'text-rose-800');
+    fb.textContent = ok ? `✅ 答對了！+${pts} 分` : `💡 配對成功 +${pts} 分。正確的生存難題已用綠框標出來。`;
+    renderGameScore();
+    if (matchedPairIds.size === activePairs.length) {
+      const max = activePairs.length * 10;
+      const wrong = gameLog.filter((g) => !g.ok).map((g) => g.pair);
+      if (progress.game.best == null || gameScore > progress.game.best) progress.game.best = gameScore;
+      progress.game.done = true;
+      saveProgress();
+      renderGameScore();
+      recordEvent('配對翻牌', gameScore, max, `翻牌${attempts}次；${wrong.length ? '生存難題答錯：' + wrong.join('、') : '生存難題全對'}`);
+      showToast(`第 2 關過關！本局 ${gameScore} / ${max} 分，翻牌 ${attempts} 次。`, 'success');
+      celebrate();
+      checkAllPassed();
+    }
+  }
+
+  // ==================== 6. 第三階段：追捕反派 ====================
+
+  function setChaseProgress(pct) {
+    document.getElementById('chase-progress-bar').style.width = `${pct}%`;
+    document.getElementById('chase-hero').style.left = `calc(${pct}% - 2rem)`;
+  }
+
+  function renderChaseMission() {
+    const mission = CHASE_MISSIONS[chaseIndex];
+    chaseAnswered = false;
+    document.getElementById('chase-level-label').textContent = `第 ${chaseIndex + 1} / ${CHASE_MISSIONS.length} 關`;
+    document.getElementById('chase-score').textContent = `${chaseScore} 分`;
+    document.getElementById('chase-tag').textContent = mission.tag;
+    document.getElementById('chase-title').textContent = mission.title;
+    document.getElementById('chase-desc').textContent = mission.desc;
+    document.getElementById('chase-hint').textContent = mission.hint;
+    document.getElementById('chase-scene').className = `rounded-2xl bg-gradient-to-r ${mission.scene} text-white p-5 sm:p-6 transition-colors`;
+
+    setChaseProgress(15 + chaseIndex * 12);
+    document.getElementById('chase-progress-bar').className = 'h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-700';
+    document.getElementById('chase-status-text').textContent = '等待選擇仿生裝備出動...';
+    document.getElementById('chase-feedback').classList.add('hidden');
+
+    const optionsContainer = document.getElementById('chase-options');
+    optionsContainer.innerHTML = '';
+    mission.options.forEach((opt, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chase-opt rounded-2xl border-2 border-slate-200 hover:border-sky-500 bg-slate-50 hover:bg-sky-50/50 p-4 text-left transition flex flex-col justify-between gap-2';
+      btn.innerHTML = `
+        <div>
+          <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 mb-2">裝備方案 ${String.fromCharCode(65 + idx)}</span>
+          <div class="text-base font-black text-slate-900">${opt.label}</div>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">${opt.detail}</p>
+        </div>
+        <span class="text-xs font-bold text-sky-700 mt-2">點選裝配此裝備 →</span>`;
+      btn.onclick = () => selectChaseOption(opt, btn);
+      optionsContainer.appendChild(btn);
+    });
+  }
+
+  function selectChaseOption(option, btnEl) {
+    if (chaseAnswered) return;
+    const feedback = document.getElementById('chase-feedback');
+    feedback.classList.remove('hidden');
+    const bar = document.getElementById('chase-progress-bar');
+
+    const mission = CHASE_MISSIONS[chaseIndex];
+    if (option.correct) {
+      chaseAnswered = true;
+      const pts = mission._missed ? 0 : CHASE_POINTS;
+      chaseScore += pts;
+      document.getElementById('chase-score').textContent = `${chaseScore} 分`;
+      setChaseProgress(92);
+      bar.className = 'h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700';
+      document.getElementById('chase-status-text').textContent = '成功拉近距離！';
+      btnEl.className = 'chase-opt rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 text-left flex flex-col justify-between gap-2';
+      feedback.className = 'rounded-2xl p-4 sm:p-5 border-2 border-emerald-300 bg-emerald-50 text-emerald-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3';
+      const isLast = chaseIndex >= CHASE_MISSIONS.length - 1;
+      feedback.innerHTML = `
+        <div>
+          <div class="font-black text-base">${pts ? `✅ 追捕成功！（+${pts} 分）` : '✅ 修正後追捕成功！（本關不加分）'}</div>
+          <p class="text-sm mt-1">${option.feedback}</p>
+        </div>
+        <button onclick="${isLast ? 'finishChase()' : 'nextChaseMission()'}" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shrink-0">${isLast ? '查看任務總結' : '前往下一關 →'}</button>`;
+      if (isLast) celebrate();
+    } else {
+      setChaseProgress(Math.max(8, 15 + chaseIndex * 12 - 8));
+      document.getElementById('chase-status-text').textContent = '反派拉開距離了，換個裝備再試！';
+      btnEl.classList.add('shake', 'opacity-50');
+      btnEl.disabled = true;
+      feedback.className = 'rounded-2xl p-4 sm:p-5 border-2 border-rose-300 bg-rose-50 text-rose-950';
+      feedback.innerHTML = `<div class="font-black text-base">❌ 裝備不對！</div><p class="text-sm mt-1">${option.feedback} 再想想偵探提示，選另一個裝備吧（第一次就選對才加分）。</p>`;
+      mission._missed = true;
+    }
+  }
+
+  function nextChaseMission() {
+    if (chaseIndex < CHASE_MISSIONS.length - 1) { chaseIndex++; renderChaseMission(); }
+  }
+
+  function finishChase() {
+    const max = CHASE_MISSIONS.length * CHASE_POINTS;
+    const missed = CHASE_MISSIONS.map((m, i) => m._missed ? `第${i + 1}關` : null).filter(Boolean);
+    if (progress.chase.best == null || chaseScore > progress.chase.best) progress.chase.best = chaseScore;
+    saveProgress();
+    recordEvent('追捕反派', chaseScore, max, missed.length ? '答錯過：' + missed.join('、') : '全部一次答對');
+    checkAllPassed();
+    const passChase = chaseScore >= PASS.chase;
+    document.getElementById('chase-options').innerHTML = '';
+    document.getElementById('chase-status-text').textContent = '反派已逮捕歸案！';
+    setChaseProgress(100);
+    const feedback = document.getElementById('chase-feedback');
+    feedback.className = 'rounded-2xl p-5 sm:p-6 border-2 border-amber-300 bg-amber-50 text-slate-900 space-y-3';
+    feedback.innerHTML = `
+      <div class="text-lg font-black">🏆 仿生偵探任務總結：${chaseScore} / ${max} 分　${passChase ? '（第 3 關過關！）' : `（要 ${PASS.chase} 分才過關，再挑戰一次！）`}</div>
+      <p class="text-sm">你在六種地形用了：鯊魚盾鱗、壁虎剛毛、翠鳥鳥喙、蝙蝠回聲定位、沐霧甲蟲背殼、蓮葉＋座頭鯨結節。每一個都是「動物解決生存難題的構造」！</p>
+      <button onclick="restartChase()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">重新挑戰</button>`;
+  }
+
+  function restartChase() {
+    chaseIndex = 0; chaseScore = 0;
+    CHASE_MISSIONS.forEach((m) => { delete m._missed; });
+    renderChaseMission();
+  }
+
+  // ==================== 7. 延伸：仿生圖鑑 ====================
+
+  function renderGalleryControls() {
+    const legend = document.getElementById('principle-legend');
+    legend.innerHTML = '';
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'sm:col-span-2 lg:col-span-5 rounded-xl px-3 py-2 text-sm font-black text-left transition border-2 ' +
+      (galleryPrinciple === 'all' ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400');
+    allBtn.textContent = '顯示全部五種解題密碼';
+    allBtn.onclick = () => { galleryPrinciple = 'all'; renderGallery(); };
+    legend.appendChild(allBtn);
+    Object.entries(PRINCIPLES).forEach(([key, p]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const active = galleryPrinciple === key;
+      b.className = `rounded-xl px-3 py-2.5 text-left transition border-2 ${p.cls} ${active ? 'border-slate-900 shadow' : 'border-transparent hover:border-slate-300'}`;
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      b.innerHTML = `<div class="text-sm font-black">${p.name}</div><div class="text-[11px] opacity-80 leading-snug">${p.desc}</div>`;
+      b.onclick = () => { galleryPrinciple = key; renderGallery(); };
+      legend.appendChild(b);
+    });
+
+    const hf = document.getElementById('habitat-filter');
+    hf.innerHTML = '<span class="text-xs font-bold text-slate-500 mr-1">生活環境：</span>';
+    HABITATS.forEach((h) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const active = galleryHabitat === h;
+      b.className = 'px-3 py-1.5 rounded-full text-xs font-bold transition ' + (active ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      b.textContent = h;
+      b.onclick = () => { galleryHabitat = h; renderGallery(); };
+      hf.appendChild(b);
+    });
+  }
+
+  function renderGallery() {
+    renderGalleryControls();
+    const grid = document.getElementById('gallery-grid');
+    grid.innerHTML = '';
+    const list = GALLERY.filter((g) => (galleryPrinciple === 'all' || g.p === galleryPrinciple) && (galleryHabitat === '全部' || g.h === galleryHabitat));
+    list.forEach((g) => {
+      const p = PRINCIPLES[g.p];
+      const card = document.createElement('details');
+      card.className = 'group rounded-2xl border border-slate-200 bg-white hover:shadow-md transition overflow-hidden';
+      card.innerHTML = `
+        <summary class="list-none cursor-pointer p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="chip ${p.cls}">${p.name}</span>
+            ${g.book ? '<span class="chip bg-rose-100 text-rose-800">課本</span>' : `<span class="text-[11px] text-slate-400">${g.h}</span>`}
+          </div>
+          <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+            <div class="rounded-xl bg-emerald-50 py-2.5 px-1">
+              <div class="text-3xl" aria-hidden="true">${g.e}</div>
+              <div class="text-sm font-black text-emerald-950 mt-1">${g.a}</div>
+            </div>
+            <div class="text-amber-500 font-black text-lg" aria-hidden="true">⇄</div>
+            <div class="rounded-xl bg-sky-50 py-2.5 px-1">
+              <div class="text-3xl" aria-hidden="true">${g.te}</div>
+              <div class="text-xs font-black text-sky-950 mt-1 leading-snug">${g.tech}</div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-600"><span class="font-black text-slate-800">關鍵構造：</span>${g.part}</div>
+          <div class="text-[11px] font-bold text-emerald-700 group-open:hidden">點開看原理 ▾</div>
+        </summary>
+        <div class="px-4 pb-4 -mt-1 text-sm text-slate-800 leading-relaxed border-t border-dashed border-slate-200 pt-3">${g.how}</div>`;
+      grid.appendChild(card);
+    });
+    document.getElementById('gallery-count').textContent = list.length
+      ? `目前顯示 ${list.length} / ${GALLERY.length} 種案例。`
+      : '這個組合目前沒有案例，換一個篩選條件看看。';
+  }
+
+  // ==================== 8. 延伸：闖關小測驗 ====================
+
+  function startQuiz() {
+    quizIndex = 0; quizCorrect = 0; quizAnswers = []; quizRecorded = false;
+    renderQuiz();
+  }
+
+  function renderQuizDots() {
+    const dots = document.getElementById('quiz-dots');
+    dots.innerHTML = '';
+    QUIZ.forEach((_, i) => {
+      const d = document.createElement('span');
+      let c = 'bg-slate-200';
+      if (quizAnswers[i] === true) c = 'bg-emerald-500';
+      else if (quizAnswers[i] === false) c = 'bg-rose-400';
+      else if (i === quizIndex) c = 'bg-amber-400';
+      d.className = `h-2 flex-1 rounded-full ${c}`;
+      dots.appendChild(d);
+    });
+    document.getElementById('quiz-score').textContent = `${quizCorrect} / ${QUIZ.length}`;
+  }
+
+  function renderQuiz() {
+    renderQuizDots();
+    const body = document.getElementById('quiz-body');
+    if (quizIndex >= QUIZ.length) {
+      if (!quizRecorded) {
+        quizRecorded = true;
+        const wrong = quizAnswers.map((ok, i) => ok ? null : i + 1).filter(Boolean);
+        if (progress.quiz.best == null || quizCorrect > progress.quiz.best) progress.quiz.best = quizCorrect;
+        saveProgress();
+        recordEvent('闖關測驗', quizCorrect, QUIZ.length, wrong.length ? '答錯題號：' + wrong.join('、') : '全對');
+        checkAllPassed();
+      }
+      const stars = quizCorrect >= 9 ? 3 : quizCorrect >= 6 ? 2 : 1;
+      const title = stars === 3 ? '金牌仿生偵探' : stars === 2 ? '銀牌仿生偵探' : '見習仿生偵探';
+      body.innerHTML = `
+        <div class="rounded-3xl bg-gradient-to-br from-emerald-700 to-sky-800 text-white p-6 sm:p-8 text-center space-y-3">
+          <div class="text-4xl tracking-widest" aria-label="${stars} 顆星">${'★'.repeat(stars)}<span class="opacity-30">${'★'.repeat(3 - stars)}</span></div>
+          <div class="text-2xl font-black">${title}</div>
+          <div class="num text-lg">答對 ${quizCorrect} / ${QUIZ.length} 題</div>
+          <p class="text-sm text-emerald-50/90">${stars === 3 ? '你已經能用「生存難題 → 關鍵構造 → 人類發明」來思考了！去「我是仿生發明家」設計你的發明吧。' : '到「仿生圖鑑」再看看構造原理，然後重新挑戰一次！'}</p>
+          <div class="flex flex-wrap justify-center gap-2 pt-2">
+            <button onclick="startQuiz()" class="px-4 py-2.5 rounded-xl bg-white text-emerald-900 font-bold text-sm">再挑戰一次</button>
+            <button onclick="switchStage('${stars === 3 ? 'invent' : 'gallery'}')" class="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-900 font-bold text-sm">${stars === 3 ? '前往發明家' : '前往仿生圖鑑'}</button>
+          </div>
+        </div>`;
+      if (stars === 3) celebrate();
+      return;
+    }
+    const item = QUIZ[quizIndex];
+    body.innerHTML = `
+      <div class="text-xs font-bold text-slate-500">第 <span class="num">${quizIndex + 1}</span> 題 / 共 ${QUIZ.length} 題</div>
+      <h3 class="text-lg sm:text-2xl font-black text-slate-900 leading-snug">${item.q}</h3>
+      <div id="quiz-opts" class="grid grid-cols-1 gap-3"></div>
+      <div id="quiz-feedback" class="hidden rounded-2xl p-4 text-sm leading-relaxed"></div>`;
+    const opts = document.getElementById('quiz-opts');
+    item.opts.forEach((o, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'quiz-opt rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-violet-400 hover:bg-violet-50 px-4 py-3.5 text-left font-bold text-slate-800 transition flex items-center gap-3';
+      b.innerHTML = `<span class="num w-8 h-8 rounded-full bg-white border border-slate-300 flex items-center justify-center shrink-0">${String.fromCharCode(65 + i)}</span><span>${o}</span>`;
+      b.onclick = () => answerQuiz(i);
+      opts.appendChild(b);
+    });
+  }
+
+  function answerQuiz(choice) {
+    if (quizAnswers[quizIndex] !== undefined) return;
+    const item = QUIZ[quizIndex];
+    const ok = choice === item.a;
+    quizAnswers[quizIndex] = ok;
+    if (ok) quizCorrect++;
+    const buttons = document.querySelectorAll('.quiz-opt');
+    buttons.forEach((b, i) => {
+      b.disabled = true;
+      if (i === item.a) b.className = 'quiz-opt rounded-2xl border-2 border-emerald-500 bg-emerald-50 px-4 py-3.5 text-left font-bold text-emerald-950 flex items-center gap-3';
+      else if (i === choice) b.className = 'quiz-opt rounded-2xl border-2 border-rose-400 bg-rose-50 px-4 py-3.5 text-left font-bold text-rose-900 flex items-center gap-3 shake';
+      else b.classList.add('opacity-50');
+    });
+    const fb = document.getElementById('quiz-feedback');
+    fb.classList.remove('hidden');
+    fb.className = `rounded-2xl p-4 text-sm leading-relaxed flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${ok ? 'bg-emerald-50 border border-emerald-200 text-emerald-950' : 'bg-amber-50 border border-amber-200 text-amber-950'}`;
+    fb.innerHTML = `
+      <div><strong>${ok ? '✅ 答對了！' : '💡 正確答案是 ' + String.fromCharCode(65 + item.a) + '。'}</strong>${item.why}</div>
+      <button onclick="nextQuiz()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shrink-0">${quizIndex === QUIZ.length - 1 ? '看成績' : '下一題 →'}</button>`;
+    renderQuizDots();
+  }
+
+  function nextQuiz() { quizIndex++; renderQuiz(); }
+
+  // ==================== 9. 延伸：我是仿生發明家 ====================
+
+  const INV_FIELDS = ['inv-animal', 'inv-structure', 'inv-problem', 'inv-life', 'inv-name', 'inv-how'];
+  const INV_PICKS = [
+    { e: '🦎', a: '變色龍', s: '可以快速彈出、伸得很長的舌頭，前端有黏性', p: '不用移動身體，就能抓到遠處的昆蟲' },
+    { e: '🐙', a: '章魚', s: '腕足上有許多吸盤，沒有骨骼也能彎曲', p: '在岩石上吸附爬行，抓住滑溜的獵物' },
+    { e: '🦔', a: '刺蝟', s: '背上有很多硬刺，遇到危險會捲成球', p: '保護柔軟的肚子不被天敵咬到' },
+    { e: '🐧', a: '企鵝', s: '羽毛緊密又有油脂，身體是流線型', p: '在冰冷的海水中保暖又游得快' },
+    { e: '🐫', a: '駱駝', s: '長長的睫毛和可以關起來的鼻孔', p: '在沙塵暴中保護眼睛和呼吸' }
+  ];
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function renderInventPicks() {
+    const box = document.getElementById('inv-animal-picks');
+    box.innerHTML = '';
+    INV_PICKS.forEach((k) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100';
+      b.textContent = `${k.e} ${k.a}`;
+      b.onclick = () => {
+        document.getElementById('inv-animal').value = k.a;
+        document.getElementById('inv-structure').value = k.s;
+        document.getElementById('inv-problem').value = k.p;
+        ['inv-life', 'inv-name', 'inv-how'].forEach((id) => { document.getElementById(id).value = ''; });
+        updateInvention();
+        document.getElementById('inv-life').focus();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function getInv() {
+    const v = {};
+    INV_FIELDS.forEach((id) => { v[id] = document.getElementById(id).value.trim(); });
+    return v;
+  }
+
+  function updateInvention() {
+    const v = getInv();
+    const pick = INV_PICKS.find((k) => k.a === v['inv-animal']);
+    const emoji = pick ? pick.e : '🔬';
+    const blank = (t, ph) => t ? escapeHTML(t) : `<span class="text-slate-400">${ph}</span>`;
+    const checks = [1, 2, 3, 4].filter((n) => document.getElementById(`chk-${n}`).checked).length;
+    document.getElementById('invent-card').innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="chip bg-emerald-700 text-white">仿生發明卡</span>
+        <span class="text-xs font-bold text-slate-500">自我檢核 <span class="num">${checks}</span> / 4</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="w-16 h-16 rounded-2xl bg-white border-2 border-emerald-200 flex items-center justify-center text-4xl shrink-0" aria-hidden="true">${emoji}</div>
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-slate-500">發明名稱</div>
+          <div class="text-xl sm:text-2xl font-black text-slate-900 break-words">${blank(v['inv-name'], '幫你的發明取個名字')}</div>
+        </div>
+      </div>
+      <ol class="space-y-2 text-sm">
+        <li class="rounded-xl bg-rose-50 border border-rose-200 p-3"><div class="text-[11px] font-black text-rose-800">1 生存難題</div>${blank(v['inv-animal'], '動物')}需要：${blank(v['inv-problem'], '牠遇到什麼難題？')}</li>
+        <li class="rounded-xl bg-amber-50 border border-amber-200 p-3"><div class="text-[11px] font-black text-amber-900">2 關鍵構造</div>${blank(v['inv-structure'], '牠靠什麼構造或運動方式解決？')}</li>
+        <li class="rounded-xl bg-emerald-50 border border-emerald-200 p-3"><div class="text-[11px] font-black text-emerald-900">3 人類發明</div>要解決：${blank(v['inv-life'], '生活中的什麼問題？')}<br/>${blank(v['inv-how'], '說明發明怎麼運作')}</li>
+      </ol>`;
+    try { localStorage.setItem('biomimicry-invention', JSON.stringify(v)); } catch (e) {}
+  }
+
+  function inventionText() {
+    const v = getInv();
+    return `【仿生發明卡】${v['inv-name']}\n1. 生存難題：${v['inv-animal']}需要${v['inv-problem']}\n2. 關鍵構造：${v['inv-structure']}\n3. 人類發明：要解決「${v['inv-life']}」。${v['inv-how']}`;
+  }
+
+  function submitInvention() {
+    const v = getInv();
+    const status = document.getElementById('copy-status');
+    if (!v['inv-animal'] || !v['inv-structure'] || !v['inv-problem'] || !v['inv-name']) {
+      status.textContent = '請先把動物、構造、生存難題和發明名稱都填好再交出。';
+      return;
+    }
+    recordEvent('仿生發明卡', null, null, inventionText().replace(/\n/g, '｜'));
+    progress.invent = true; saveProgress();
+    status.textContent = player && !player.demo ? '已交出！老師可以在學習紀錄裡看到你的發明卡。' : '示範模式不會記錄，請學生登入後再交出。';
+  }
+
+  function copyInvention() {
+    const status = document.getElementById('copy-status');
+    const text = inventionText();
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.className = 'w-full mt-2 p-2 text-xs border rounded-lg';
+      status.textContent = '無法自動複製，請選取下方文字後按 Ctrl+C：';
+      status.appendChild(ta); ta.select();
+    };
+    try {
+      navigator.clipboard.writeText(text).then(() => { status.textContent = '已複製！可以貼到因材網討論區、Padlet 或學習單。'; }).catch(fallback);
+    } catch (e) { fallback(); }
+  }
+
+  function clearInvention() {
+    INV_FIELDS.forEach((id) => { document.getElementById(id).value = ''; });
+    [1, 2, 3, 4].forEach((n) => { document.getElementById(`chk-${n}`).checked = false; });
+    updateInvention();
+    document.getElementById('inv-animal').focus();
+  }
+
+  function initInvention() {
+    renderInventPicks();
+    try {
+      const saved = JSON.parse(localStorage.getItem('biomimicry-invention') || 'null');
+      if (saved) INV_FIELDS.forEach((id) => { if (typeof saved[id] === 'string') document.getElementById(id).value = saved[id]; });
+    } catch (e) {}
+    document.getElementById('invent-form').addEventListener('input', updateInvention);
+    updateInvention();
+  }
+
+  // ==================== 10. 圖卡對照表 ====================
+
+  function renderReferenceCards() {
+    const container = document.getElementById('reference-cards-list');
+    container.innerHTML = '';
+    document.getElementById('cards-heading').textContent = `仿生配對中文圖卡對照表（共 ${MATCH_PAIRS.length} 組）`;
+    MATCH_PAIRS.forEach((p, idx) => {
+      const card = document.createElement('div');
+      card.className = 'rounded-2xl border-2 border-emerald-100 bg-emerald-50/40 p-4 space-y-3 break-inside-avoid';
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="num text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900">配對組 #${idx + 1}</span>
+          <span class="text-xl" aria-hidden="true">${p.animalEmoji} ⇄ ${p.techEmoji}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="rounded-xl bg-white border border-emerald-200 p-2.5">
+            <div class="text-[11px] font-bold text-emerald-700">生物構造</div>
+            <div class="text-sm font-black text-slate-900 mt-0.5">${p.animalName}</div>
+          </div>
+          <div class="rounded-xl bg-white border border-sky-200 p-2.5">
+            <div class="text-[11px] font-bold text-sky-700">人類發明</div>
+            <div class="text-sm font-black text-slate-900 mt-0.5">${p.techName}</div>
+          </div>
+        </div>
+        <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-xs text-slate-800 leading-relaxed">
+          <span class="font-black text-amber-900">解決的生存難題：</span>${p.survivalProblem}
+        </div>`;
+      container.appendChild(card);
+    });
+  }
+
+  // ==================== 10.5 學生報到、破關進度與紀錄 ====================
+
+  // 紀錄存放（三種模式）：
+  // 1. 由 Apps Script 網址開啟：用 google.script.run 寫入老師的試算表
+  // 2. 由 GitHub Pages 開啟：用 fetch 呼叫同一個 Apps Script 網址寫入試算表
+  // 3. 其他（Claude 預覽、本機檔案）：只存在這台裝置
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbwQQw1RvHfyM7rvclpLH3-UTnU7xyk95re6CH3genYmGLTBY4rLBxRdKLYdCiC2jPIOCQ/exec';
+  const Store = (() => {
+    const gs = (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : null;
+    const remote = !gs && GAS_URL && /(^|\.)github\.io$/.test(location.hostname);
+    const call = (fn, arg) => new Promise((res, rej) => gs.withSuccessHandler(res).withFailureHandler(rej)[fn](arg));
+    const post = (action, data) => fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action, data }) })
+      .then((r) => r.json()).then((j) => { if (!j || !j.ok) throw new Error('save failed'); return j.result; });
+    const LKEY = 'bio-local-records', BKEY = 'bio-local-board';
+    const lget = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
+    const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+    return {
+      mode: (gs || remote) ? 'cloud' : 'local',
+      log(ev) {
+        if (gs) return call('logEvent', ev);
+        if (remote) return post('log', ev);
+        const a = lget(LKEY); a.push(ev); lset(LKEY, a.slice(-500)); return Promise.resolve(true);
+      },
+      pass(entry) {
+        if (gs) return call('submitPass', entry);
+        if (remote) return post('pass', entry);
+        const a = lget(BKEY);
+        const i = a.findIndex((r) => r.cls === entry.cls && r.name === entry.name);
+        if (i < 0) a.push(entry); else if (entry.total > a[i].total) a[i] = entry;
+        lset(BKEY, a); return Promise.resolve(true);
+      },
+      board() {
+        if (gs) return call('getLeaderboard');
+        if (remote) return fetch(GAS_URL + '?action=board').then((r) => r.json()).then((j) => j.result || []);
+        return Promise.resolve(lget(BKEY));
+      }
+    };
+  })();
+
+  const PASS = { chase: 80, quiz: 8 };
+  let player = null;
+  let progress = freshProgress();
+
+  function freshProgress() {
+    return { cases: [], caseRecorded: false, game: { best: null, done: false }, chase: { best: null }, quiz: { best: null }, invent: false, passedTotal: 0 };
+  }
+  const progressKey = () => `bio-progress::${player.cls}::${player.name}`;
+
+  function loadProgress() {
+    progress = freshProgress();
+    if (!player || player.demo) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(progressKey()) || 'null');
+      if (saved) progress = Object.assign(freshProgress(), saved);
+    } catch (e) {}
+  }
+  function saveProgress() {
+    if (!player || player.demo) return;
+    try { localStorage.setItem(progressKey(), JSON.stringify(progress)); } catch (e) {}
+    renderProgress();
+  }
+
+  function recordEvent(activity, score, max, detail) {
+    if (!player || player.demo) return;
+    Store.log({ cls: player.cls, name: player.name, activity, score, max, detail, clientTime: new Date().toISOString() })
+      .catch(() => showToast('紀錄暫時沒有送出（網路可能不穩），請告訴老師。', 'warn'));
+  }
+
+  function markCaseDone(id) {
+    if (progress.cases.includes(id)) return;
+    progress.cases.push(id);
+    if (progress.cases.length >= CASE_STUDIES.length && !progress.caseRecorded) {
+      progress.caseRecorded = true;
+      saveProgress();
+      recordEvent('案例拆解', 30, 30, '六個案例三步驟全部看完');
+      showToast('第 1 關過關！六個案例都拆解完成，+30 分。', 'success');
+      checkAllPassed();
+    } else saveProgress();
+  }
+
+  function levelInfo() {
+    return [
+      { key: 'intro', name: '第 1 關・案例拆解', rule: `看完 ${CASE_STUDIES.length} 個案例的三步驟`, now: `${progress.cases.length} / ${CASE_STUDIES.length} 個`, pass: progress.cases.length >= CASE_STUDIES.length, pts: progress.cases.length >= CASE_STUDIES.length ? 30 : 0 },
+      { key: 'game', name: '第 2 關・配對翻牌', rule: '完成一整局配對', now: progress.game.best == null ? '尚未完成' : `最佳 ${progress.game.best} 分`, pass: !!progress.game.done, pts: progress.game.best || 0 },
+      { key: 'chase', name: '第 3 關・追捕反派', rule: `得到 ${PASS.chase} 分以上`, now: progress.chase.best == null ? '尚未挑戰' : `最佳 ${progress.chase.best} 分`, pass: (progress.chase.best || 0) >= PASS.chase, pts: progress.chase.best || 0 },
+      { key: 'quiz', name: '第 4 關・闖關測驗', rule: `答對 ${PASS.quiz} 題以上`, now: progress.quiz.best == null ? '尚未挑戰' : `最佳 ${progress.quiz.best} / ${QUIZ.length} 題`, pass: (progress.quiz.best || 0) >= PASS.quiz, pts: (progress.quiz.best || 0) * 10 }
+    ];
+  }
+  const totalScore = () => levelInfo().reduce((t, l) => t + l.pts, 0);
+
+  function checkAllPassed() {
+    renderProgress();
+    if (!player || player.demo) return;
+    const levels = levelInfo();
+    if (!levels.every((l) => l.pass)) return;
+    const total = totalScore();
+    if (total <= (progress.passedTotal || 0)) return;
+    const first = !progress.passedTotal;
+    progress.passedTotal = total;
+    saveProgress();
+    Store.pass({ cls: player.cls, name: player.name, total, detail: levels.map((l) => `${l.name.slice(5)}${l.pts}`).join('、'), clientTime: new Date().toISOString() })
+      .then(() => { if (document.getElementById('stage-board').offsetParent) loadLeaderboard(); })
+      .catch(() => showToast('過關榜暫時沒有更新（網路可能不穩），請告訴老師。', 'warn'));
+    recordEvent(first ? '全部過關' : '刷新過關總分', total, null, '登上過關榜');
+    showToast(first ? `🎉 恭喜 ${player.name} 四關全破！總分 ${total} 分，已登上過關榜！` : `總分刷新為 ${total} 分，過關榜已更新！`, 'success');
+    celebrate();
+  }
+
+  function renderProgress() {
+    const list = document.getElementById('level-list');
+    if (!list) return;
+    document.getElementById('board-player').textContent = player
+      ? (player.demo ? '目前是老師示範模式，成績不會記錄。' : `${player.cls}　${player.name}`)
+      : '尚未報到';
+    list.innerHTML = '';
+    levelInfo().forEach((l) => {
+      const li = document.createElement('li');
+      li.className = 'rounded-2xl border-2 p-3.5 flex items-center justify-between gap-3 ' + (l.pass ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-slate-50');
+      li.innerHTML = `
+        <div class="min-w-0">
+          <div class="font-black text-slate-900">${l.pass ? '✅' : '⬜'} ${l.name}</div>
+          <div class="text-xs text-slate-500">過關條件：${l.rule}｜目前：${l.now}</div>
+        </div>
+        <button type="button" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold ${l.pass ? 'bg-white border border-emerald-300 text-emerald-800' : 'bg-emerald-700 text-white'}">${l.pass ? '再玩一次' : '前往挑戰'}</button>`;
+      li.querySelector('button').onclick = () => switchStage(l.key);
+      list.appendChild(li);
+    });
+    const total = totalScore();
+    document.getElementById('total-score').textContent = total;
+    const passedCount = levelInfo().filter((l) => l.pass).length;
+    document.getElementById('pass-status').innerHTML = passedCount === 4
+      ? '<span class="text-emerald-300">🏆 四關全破<br/>已登上過關榜</span>'
+      : `<span class="text-slate-300">已過 ${passedCount} / 4 關</span>`;
+  }
+
+  let boardFilter = '全部';
+  let boardRows = [];
+  function loadLeaderboard() {
+    const note = document.getElementById('board-note');
+    note.textContent = '讀取中…';
+    Store.board().then((rows) => {
+      boardRows = Array.isArray(rows) ? rows : [];
+      renderLeaderboard();
+    }).catch(() => { note.textContent = '過關榜讀取失敗，請稍後按「重新整理」。'; });
+  }
+  function renderLeaderboard() {
+    const classes = ['全部', '601', '602'];
+    boardRows.forEach((r) => { if (!classes.includes(String(r.cls))) classes.push(String(r.cls)); });
+    const f = document.getElementById('board-filter');
+    f.innerHTML = '';
+    classes.forEach((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'px-3 py-1.5 rounded-full text-xs font-bold ' + (boardFilter === c ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+      b.textContent = c;
+      b.onclick = () => { boardFilter = c; renderLeaderboard(); };
+      f.appendChild(b);
+    });
+    const rows = boardRows
+      .filter((r) => boardFilter === '全部' || String(r.cls) === boardFilter)
+      .sort((a, b) => (b.total - a.total) || String(a.time || a.clientTime).localeCompare(String(b.time || b.clientTime)));
+    const tbody = document.getElementById('board-rows');
+    tbody.innerHTML = '';
+    rows.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      const mine = player && !player.demo && String(r.cls) === player.cls && r.name === player.name;
+      tr.className = 'border-b border-slate-100 ' + (mine ? 'bg-amber-50' : '');
+      const t = new Date(r.time || r.clientTime);
+      const cells = [i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1), String(r.cls), String(r.name) + (mine ? '（我）' : ''), String(r.total),
+        isNaN(t) ? '' : t.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })];
+      cells.forEach((c, ci) => {
+        const td = document.createElement('td');
+        td.className = 'py-2 pr-2 ' + (ci === 3 ? 'text-right num font-bold' : ci === 4 ? 'text-right text-xs text-slate-500' : ci === 2 ? 'font-bold' : '');
+        td.textContent = c;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    const note = document.getElementById('board-note');
+    note.textContent = (rows.length ? `共 ${rows.length} 位偵探過關。` : '還沒有人過關，搶當第一位吧！') +
+      (Store.mode === 'cloud' ? '' : '　（預覽模式：紀錄只存在這台裝置。部署到 Google 試算表後，全班紀錄才會集中保存。）');
+  }
+
+  // ---- 報到
+  function updatePlayerChip() {
+    const chip = document.getElementById('player-chip');
+    chip.hidden = !player;
+    if (!player) return;
+    document.getElementById('player-label').textContent = player.demo ? '老師示範模式' : `${player.cls} ${player.name}`;
+    document.getElementById('store-mode').textContent = player.demo ? '不記錄' : (Store.mode === 'cloud' ? '紀錄已連線' : '預覽模式');
+  }
+  function openLogin() {
+    document.getElementById('login-overlay').hidden = false;
+    setTimeout(() => document.getElementById('login-name').focus(), 50);
+  }
+  function setPlayer(p) {
+    player = p;
+    if (!p.demo) { try { localStorage.setItem('bio-player', JSON.stringify(p)); } catch (e) {} }
+    loadProgress();
+    document.getElementById('login-overlay').hidden = true;
+    updatePlayerChip();
+    initMatchingGame(); restartChase(); startQuiz(); renderProgress();
+    if (!p.demo) recordEvent('報到', null, null, Store.mode === 'cloud' ? '' : '預覽模式');
+  }
+  function demoLogin() { setPlayer({ cls: '示範', name: '老師', demo: true }); }
+
+  function initPlayer() {
+    const form = document.getElementById('login-form');
+    const other = document.getElementById('login-cls-other');
+    document.querySelectorAll('input[name="login-cls"]').forEach((r) => r.addEventListener('change', () => {
+      other.hidden = !document.getElementById('cls-other').checked;
+      if (!other.hidden) other.focus();
+    }));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const err = document.getElementById('login-error');
+      const pick = document.querySelector('input[name="login-cls"]:checked').value;
+      const cls = pick === '其他' ? other.value.trim() : pick;
+      const name = document.getElementById('login-name').value.trim().replace(/\s+/g, '');
+      if (!cls) { err.textContent = '請輸入你的班級。'; err.hidden = false; return; }
+      if (!name) { err.textContent = '請輸入你的姓名。'; err.hidden = false; return; }
+      err.hidden = true;
+      setPlayer({ cls: cls.slice(0, 10), name: name.slice(0, 12) });
+    });
+    try {
+      const saved = JSON.parse(localStorage.getItem('bio-player') || 'null');
+      if (saved && saved.cls && saved.name) { player = saved; loadProgress(); updatePlayerChip(); return; }
+    } catch (e) {}
+    openLogin();
+  }
+
+  // ==================== 11. 初始化 ====================
+
+  function boot() {
+    initPlayer();
+    updateTimerDisplay();
+    renderCaseSelector();
+    renderCaseDetail();
+    initMatchingGame();
+    renderChaseMission();
+    renderGallery();
+    startQuiz();
+    initInvention();
+    renderReferenceCards();
+    renderProgress();
+    switchStage((location.hash || '#intro').slice(1), true);
+  }
+  window.addEventListener('hashchange', () => switchStage((location.hash || '#intro').slice(1), true));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+</script>
+
+</body>
+</html>
