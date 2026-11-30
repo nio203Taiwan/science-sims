@@ -903,7 +903,7 @@ const PASS = { l3: 80, l4: 8 };
    2. 由 GitHub Pages 開啟：fetch 呼叫 Apps Script 網頁應用程式
    3. 其他（本機檔案、預覽）：只存在這台裝置
    ===================================================================== */
-const GAS_URL = '';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzICPWNQGm58-pxfnHOHm_ZXSc3gfbRajqxsKBXc7KxONKzCiK8njKXEHFYg0c2wb1K/exec';
 const Store = (() => {
   const gs = (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : null;
   const remote = !gs && GAS_URL && /(^|\.)github\.io$/.test(location.hostname);
