@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>直流慣性馬達</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root {
+  --bg: #0b1622; --panel: #11233a; --card: #142a3c; --card-hi: #1b3750; --line: #27445d;
+  --fg: #e8eff6; --muted: #9bb0c2; --copper: #e09a5c; --enamel: #8e3b22;
+  --north: #f05252; --south: #4b8bff; --on: #34c486; --off: #66798a; --hint: #ffd84a;
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+header { max-width: 1280px; margin: 0 auto; padding: 20px 16px 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+header h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: .03em; }
+header h1 span { color: var(--copper); }
+header p { margin: 0; color: var(--muted); font-size: 15px; }
+header a { color: var(--muted); font-size: 14px; margin-left: auto; }
+main { max-width: 1280px; margin: 0 auto; padding: 8px 16px 40px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
+@media (max-width: 960px) { main { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.views { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 640px) { .views { grid-template-columns: minmax(0, 1fr); } }
+.view h2, .card h2 { margin: 0 0 8px; font-size: 16px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.view h2 small, .card h2 small { color: var(--muted); font-weight: 400; font-size: 13px; }
+canvas { display: block; width: 100%; height: auto; border-radius: 10px; background: #0e1d2e; touch-action: none; }
+#side { cursor: grab; }
+#side.dragging { cursor: grabbing; }
+.chart-wrap { margin-top: 12px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.panel { display: grid; gap: 12px; }
+.group h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); font-weight: 500; }
+.seg { display: grid; gap: 6px; }
+.seg.row { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+button { font: inherit; color: var(--fg); background: var(--card-hi); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; cursor: pointer; text-align: center; }
+button:hover { border-color: #3d6585; }
+button:focus-visible { outline: 2px solid var(--hint); outline-offset: 2px; }
+button.on { background: #1f4a3a; border-color: var(--on); }
+button.mode { text-align: left; display: grid; gap: 2px; }
+button.mode b { font-size: 15px; }
+button.mode span { font-size: 13px; color: var(--muted); }
+button.push { background: #3a2a14; border-color: #7a5a2c; font-weight: 700; }
+.toggles { display: grid; gap: 8px; }
+.toggles label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--card-hi); border: 1px solid var(--line); cursor: pointer; min-height: 44px; font-size: 15px; }
+.toggles input { width: 20px; height: 20px; accent-color: var(--on); }
+.toggles label.warn { border-color: #6b5a1f; }
+.readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.readout div { background: var(--card-hi); border-radius: 10px; padding: 8px; text-align: center; }
+.readout b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.readout span { font-size: 12px; color: var(--muted); }
+.status { font-size: 18px; font-weight: 700; padding: 10px 12px; border-radius: 10px; text-align: center; }
+.status.is-on { background: rgba(52,196,134,.18); color: #7ff0bd; border: 1px solid var(--on); }
+.status.is-off { background: rgba(102,121,138,.18); color: #c7d3de; border: 1px solid var(--off); }
+.explain { font-size: 15px; line-height: 1.75; min-height: 7.5em; }
+.explain b.n { color: var(--north); } .explain b.s { color: var(--south); } .explain b.y { color: var(--hint); } .explain b.g { color: #7ff0bd; }
+section.wide { max-width: 1280px; margin: 0 auto; padding: 0 16px 24px; display: grid; gap: 16px; }
+.tasks { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.task { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 8px; align-content: start; }
+.task h3 { margin: 0; font-size: 16px; }
+.task p { margin: 0; line-height: 1.7; font-size: 15px; color: #d3dee8; }
+.task .q { color: var(--hint); }
+.task button { justify-self: start; min-height: 40px; padding: 8px 12px; font-size: 14px; }
+details { background: var(--card-hi); border-radius: 10px; padding: 8px 12px; }
+details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+details p { margin-top: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; line-height: 1.6; }
+th { color: var(--muted); font-weight: 500; }
+.table-scroll { overflow-x: auto; }
+.note { font-size: 15px; line-height: 1.8; color: #d3dee8; }
+.note p { margin: 0 0 8px; }
+</style>
+
+<header>
+  <h1>🌀 直流<span>慣性</span>馬達</h1>
+  <p>為什麼一端全磨、一端只磨一半？「慣性」在哪裡？轉轉看就知道。</p>
+  <a href="../">← 回教材目錄</a>
+</header>
+
+<main>
+  <div class="card">
+    <div class="views">
+      <div class="view">
+        <h2>正面看 <small>電池、迴紋針、磁鐵、線圈</small></h2>
+        <canvas id="front" width="560" height="430" aria-label="馬達正面圖"></canvas>
+      </div>
+      <div class="view">
+        <h2>沿著轉軸看 <small>線圈從側面看像一條線，可以用手指拖著轉</small></h2>
+        <canvas id="side" width="420" height="430" aria-label="沿轉軸看的側面圖"></canvas>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <h2 style="margin:0 0 6px;font-size:15px">通電紀錄 <small style="color:var(--muted);font-weight:400">最近幾秒，綠色＝有電流通過線圈</small></h2>
+      <canvas id="chart" width="900" height="130" aria-label="通電與轉速紀錄"></canvas>
+      <div class="legend"><span><i style="background:var(--on)"></i>通電（有電生磁）</span><span><i style="background:#2a3c4e"></i>斷電（靠慣性）</span><span><i style="background:var(--hint)"></i>轉速</span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="status is-off" id="status">斷電</div>
+    <div class="readout">
+      <div><b id="rps">0.0</b><span>每秒轉幾圈</span></div>
+      <div><b id="turns">0</b><span>已經轉了幾圈</span></div>
+      <div><b id="ratio">0%</b><span>通電時間</span></div>
+    </div>
+    <div class="card explain" id="explain" aria-live="polite"></div>
+
+    <div class="card group">
+      <h3>① 漆包線的兩隻腳怎麼磨？</h3>
+      <div class="seg" id="modes">
+        <button class="mode" data-mode="half"><b>一端全磨＋一端磨一半</b><span>慣性馬達的正確做法</span></button>
+        <button class="mode" data-mode="full"><b>兩端都全磨</b><span>一直通電會怎樣？</span></button>
+        <button class="mode" data-mode="none"><b>兩端都沒磨</b><span>漆沒刮掉會怎樣？</span></button>
+      </div>
+    </div>
+
+    <div class="card group">
+      <h3>② 動手轉一下</h3>
+      <div class="seg row">
+        <button class="push" id="pushCCW">👋 撥一下 ⟲</button>
+        <button class="push" id="pushCW">反方向撥 ⟳</button>
+        <button id="reset">↺ 重來</button>
+      </div>
+    </div>
+
+    <div class="card group">
+      <h3>③ 時間控制</h3>
+      <div class="seg row">
+        <button id="play">⏸ 暫停</button>
+        <button id="step">⏭ 前進一點</button>
+      </div>
+      <div class="seg row" style="margin-top:6px" id="speeds">
+        <button data-speed="1">正常</button>
+        <button data-speed="0.25">慢動作 ¼</button>
+        <button data-speed="0.08">超慢</button>
+      </div>
+    </div>
+
+    <div class="card group">
+      <h3>④ 改變條件</h3>
+      <div class="toggles">
+        <label><input type="checkbox" id="revBat"> 電池正負極反過來</label>
+        <label><input type="checkbox" id="flipMag"> 磁鐵翻面（上面變 S 極）</label>
+        <label><input type="checkbox" id="twoBat"> 用 2 顆電池（電流變大）</label>
+        <label class="warn"><input type="checkbox" id="noInertia"> 想像實驗：假如線圈「沒有慣性」</label>
+      </div>
+    </div>
+  </div>
+</main>
+
+<section class="wide">
+  <div class="card">
+    <h2>探究任務 <small>先預測，再操作，最後打開答案對照</small></h2>
+    <div class="tasks" id="tasks"></div>
+  </div>
+
+  <div class="card">
+    <h2>整理：三種磨法比一比</h2>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>磨漆方式</th><th>線圈什麼時候有電？</th><th>線圈有沒有磁性？</th><th>撥一下之後</th></tr></thead>
+      <tbody>
+        <tr><td>兩端都沒磨</td><td>永遠沒電（漆是絕緣體，電流過不去）</td><td>沒有</td><td>只靠手撥的慣性轉幾圈，被摩擦力慢慢停下來</td></tr>
+        <tr><td>兩端都全磨</td><td>一直有電</td><td>一直有，而且 N、S 極的那一面固定不變</td><td>轉過頭就被磁鐵拉回來，來回擺動，最後被「吸住」停下</td></tr>
+        <tr><td><b>一端全磨＋一端磨一半</b></td><td><b>只有半圈有電</b>，另外半圈被漆擋住</td><td>半圈有磁性（推它、拉它），半圈沒磁性</td><td><b>有電的半圈被磁力推轉，沒電的半圈靠慣性滑過去</b>，一直轉下去</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="card note">
+    <h2>給老師的小提醒</h2>
+    <p>線圈通電後變成電磁鐵，課本稱為「電流的磁效應」，也就是<b>電生磁</b>。慣性馬達轉動靠的就是這個：有電的時候線圈有 N、S 極，和下面的磁鐵同極相斥、異極相吸。</p>
+    <p>「電磁感應」在國中課程指的是反過來的<b>磁生電</b>（例如發電機），和這個實作的主要原理不同，跟學生說明時建議用「電生磁」或「電流的磁效應」。</p>
+    <p>「磨一半」的作用就像真正馬達裡的換向器（整流子）：在線圈轉到「再通電就會被拉回來」的那半圈把電切斷，讓線圈靠慣性滑過去，下一圈再通電。模擬中的轉速已經放慢，實際作品會轉得更快。</p>
+  </div>
+</section>
+
+<script>
+(() => {
+'use strict';
+const TAU = Math.PI * 2;
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COL = { north: css('--north'), south: css('--south'), copper: css('--copper'), enamel: css('--enamel'), on: css('--on'), off: css('--off'), hint: css('--hint'), fg: css('--fg'), muted: css('--muted'), line: css('--line') };
+
+// ---------- physics ----------
+// phi = direction of coil face A, measured from "straight down" (toward the magnet), increasing counter-clockwise in the side view.
+// The half-stripped leg touches the paper clip with bare copper only while phi is in (0°, 180°).
+const P = { K: 60, C: 1.0, F: 2.0, FS: 3.0, CN: 8 };
+const S = {
+  mode: 'half', phi: 200 * Math.PI / 180, omega: 0, speed: 1, playing: true,
+  revBat: false, flipMag: false, twoBat: false, noInertia: false,
+  hand: 0, handT: 0, dragging: false, phiStart: 0, t: 0, samples: [], lastPhi: 0,
+};
+S.phiStart = S.phi;
+const mod = (a) => ((a % TAU) + TAU) % TAU;
+function isOn(phi) {
+  if (S.mode === 'full') return true;
+  if (S.mode === 'none') return false;
+  const a = mod(phi);
+  return a > 0.0001 && a < Math.PI;
+}
+const sign = () => (S.revBat ? -1 : 1) * (S.flipMag ? -1 : 1);
+const faceAisN = () => !S.revBat;          // current direction decides which face is N
+const magTopN = () => !S.flipMag;
+function torque(phi) { return isOn(phi) ? sign() * P.K * (S.twoBat ? 2 : 1) * Math.sin(phi) : 0; }
+
+function step(dt) {
+  if (S.dragging) return;
+  const tq = torque(S.phi);
+  if (S.noInertia) {
+    let v = 0;
+    if (S.handT > 0) { v += S.hand * 7; S.handT -= dt; }
+    if (Math.abs(tq) > P.FS) v += tq / P.CN;
+    S.phi += v * dt; S.omega = v;
+  } else {
+    let w = S.omega;
+    if (Math.abs(w) < 0.03 && Math.abs(tq) <= P.FS) { S.omega = 0; }
+    else {
+      const fr = Math.abs(w) < 0.03 ? Math.sign(tq) * P.FS : Math.sign(w) * P.F;
+      w += (tq - P.C * w - fr) * dt;
+      S.omega = w;
+    }
+    S.phi += S.omega * dt;
+  }
+  S.t += dt;
+}
+
+function push(dir) {
+  if (S.noInertia) { S.hand = dir; S.handT = 0.35; }
+  else S.omega += dir * 9;
+  if (!S.playing) setPlaying(true);
+}
+
+// ---------- canvas helpers ----------
+function setupCanvas(cv) {
+  const w = cv.width, h = cv.height;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { ctx, w, h };
+}
+const F = setupCanvas($('front')), SD = setupCanvas($('side')), CH = setupCanvas($('chart'));
+const FONT = (px, wt = 700) => `${wt} ${px}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
+function label(ctx, text, x, y, color, px = 15, align = 'center', wt = 700) {
+  ctx.font = FONT(px, wt); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y);
+}
+function pill(ctx, text, x, y, bg, fg, px = 13) {
+  ctx.font = FONT(px); const w = ctx.measureText(text).width + 14;
+  ctx.fillStyle = bg; roundRect(ctx, x - w / 2, y - 11, w, 22, 11); ctx.fill();
+  label(ctx, text, x, y + 1, fg, px);
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function arrowHead(ctx, x, y, ang, size, color) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(size, 0); ctx.lineTo(-size * .7, size * .65); ctx.lineTo(-size * .7, -size * .65); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+// world angle (counter-clockwise, y up) -> canvas point
+const pt = (cx, cy, r, a) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+// curved arrow around (cx,cy), from world angle a0 sweeping by d (signed)
+function curvedArrow(ctx, cx, cy, r, a0, d, color, width = 5, dashed = false) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+  if (dashed) ctx.setLineDash([8, 7]);
+  ctx.beginPath();
+  // canvas arc uses clockwise-positive angles with y down -> negate
+  ctx.arc(cx, cy, r, -a0, -(a0 + d), d > 0);
+  ctx.stroke(); ctx.restore();
+  const [x, y] = pt(cx, cy, r, a0 + d);
+  const tangent = a0 + d + (d > 0 ? Math.PI / 2 : -Math.PI / 2);
+  arrowHead(ctx, x, y, -tangent, width * 2.2, color);
+}
+// draw a wire cross-section: bare arc covers body angles (90°..270°) for the half-stripped leg
+function wireSection(ctx, cx, cy, r, kind, phi) {
+  ctx.save();
+  ctx.lineWidth = r * 0.62;
+  const ring = (a0, a1, color) => { ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r, -a1, -a0); ctx.stroke(); };
+  if (kind === 'full') ring(0, TAU, COL.copper);
+  else if (kind === 'none') ring(0, TAU, COL.enamel);
+  else { ring(Math.PI / 2 + phi, 3 * Math.PI / 2 + phi, COL.copper); ring(-Math.PI / 2 + phi, Math.PI / 2 + phi, COL.enamel); }
+  ctx.fillStyle = '#b8783f'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.38, 0, TAU); ctx.fill();
+  ctx.restore();
+  // paper clip contact (bottom)
+  ctx.strokeStyle = '#c9d2da'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, r * 1.55, Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
+}
+
+// ---------- front view ----------
+function drawFront() {
+  const { ctx, w, h } = F; ctx.clearRect(0, 0, w, h);
+  const on = isOn(S.phi), phi = S.phi;
+  const cx = 280, cy = 168, R = 72;
+  const clipL = 150, clipR = 410, batY = 345, batR = 30;
+  // table
+  ctx.fillStyle = '#16283a'; ctx.fillRect(0, 392, w, h - 392);
+  // battery
+  const g = ctx.createLinearGradient(0, batY - batR, 0, batY + batR);
+  g.addColorStop(0, '#3b4c5e'); g.addColorStop(.5, '#5e7286'); g.addColorStop(1, '#2b3846');
+  ctx.fillStyle = g; roundRect(ctx, 130, batY - batR, 300, batR * 2, 12); ctx.fill();
+  ctx.fillStyle = '#c9a43c'; roundRect(ctx, 130, batY - batR, 60, batR * 2, 12); ctx.fill();
+  ctx.fillStyle = '#9aa6b1'; ctx.fillRect(122, batY - 9, 10, 18);
+  const plusLeft = !S.revBat;
+  label(ctx, plusLeft ? '＋' : '－', 116, batY - 30, COL.fg, 18);
+  label(ctx, plusLeft ? '－' : '＋', 444, batY - 30, COL.fg, 18);
+  label(ctx, S.twoBat ? '電池 ×2' : '電池 1.5V', 330, batY + 2, '#e8eff6', 15);
+  // paper clips
+  ctx.strokeStyle = '#c9d2da'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  for (const x of [clipL, clipR]) {
+    const bx = x < cx ? 134 : 426;
+    ctx.beginPath(); ctx.moveTo(bx, batY - 6); ctx.lineTo(x - 5, batY - 40); ctx.lineTo(x - 5, cy + 14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx + (x < cx ? 6 : -6), batY + 4); ctx.lineTo(x + 5, batY - 34); ctx.lineTo(x + 5, cy + 14); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, cy + 2, 10, 0, TAU); ctx.stroke();
+  }
+  // magnet (on top of battery)
+  const topN = magTopN();
+  ctx.fillStyle = topN ? COL.north : COL.south; roundRect(ctx, 238, 282, 84, 17, 5); ctx.fill();
+  ctx.fillStyle = topN ? COL.south : COL.north; roundRect(ctx, 238, 297, 84, 17, 5); ctx.fill();
+  label(ctx, topN ? 'N' : 'S', 280, 291, '#fff', 14); label(ctx, topN ? 'S' : 'N', 280, 306, '#fff', 13);
+  label(ctx, '磁鐵', 352, 296, COL.muted, 13, 'left', 500);
+
+  // legs
+  const legColor = (kind) => kind === 'full' ? COL.copper : kind === 'none' ? COL.enamel : (on ? COL.copper : COL.enamel);
+  const kindL = S.mode === 'none' ? 'none' : 'full';
+  const kindR = S.mode === 'half' ? 'half' : S.mode;
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = 6; ctx.strokeStyle = COL.enamel;
+  ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(clipL - 26, cy); ctx.moveTo(cx + R, cy); ctx.lineTo(clipR + 26, cy); ctx.stroke();
+  ctx.strokeStyle = legColor(kindL); ctx.beginPath(); ctx.moveTo(clipL - 26, cy); ctx.lineTo(clipL + 24, cy); ctx.stroke();
+  if (kindR === 'half') {
+    ctx.strokeStyle = COL.copper; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(clipR - 24, cy + (on ? 1.5 : -1.5)); ctx.lineTo(clipR + 26, cy + (on ? 1.5 : -1.5)); ctx.stroke();
+    ctx.strokeStyle = COL.enamel; ctx.beginPath(); ctx.moveTo(clipR - 24, cy + (on ? -1.5 : 1.5)); ctx.lineTo(clipR + 26, cy + (on ? -1.5 : 1.5)); ctx.stroke();
+  } else { ctx.strokeStyle = legColor(kindR); ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(clipR - 24, cy); ctx.lineTo(clipR + 26, cy); ctx.stroke(); }
+
+  // coil (ellipse seen from the front)
+  const ry = Math.max(1.5, R * Math.abs(Math.sin(phi)));
+  const showA = Math.sin(phi) >= 0;     // face A is toward the viewer
+  if (on) {
+    const aN = faceAisN();
+    const visN = showA ? aN : !aN;
+    ctx.fillStyle = (visN ? COL.north : COL.south) + '33';
+    ctx.beginPath(); ctx.ellipse(cx, cy, R, ry, 0, 0, TAU); ctx.fill();
+    if (ry > 22) label(ctx, visN ? 'N' : 'S', cx, cy, visN ? COL.north : COL.south, Math.min(40, ry * 0.9));
+    ctx.save(); ctx.shadowColor = '#ffd27a'; ctx.shadowBlur = 16;
+  }
+  for (let i = -2; i <= 2; i++) {
+    ctx.strokeStyle = on ? '#f3b46f' : '#b9773e'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.ellipse(cx, cy, R + i * 1.6, Math.max(1, ry + i * 1.6 * Math.abs(Math.sin(phi))), 0, 0, TAU); ctx.stroke();
+  }
+  if (on) ctx.restore();
+  if (!on && ry > 22) label(ctx, showA ? 'A面' : 'B面', cx, cy, '#7d8fa1', 15, 'center', 500);
+
+  // contact sparks / current dots
+  if (on) {
+    for (const x of [clipL, clipR]) { ctx.fillStyle = COL.hint; ctx.beginPath(); ctx.arc(x, cy + 11, 3.5, 0, TAU); ctx.fill(); }
+    const tt = (performance.now() / 1000) % 1;
+    for (let k = 0; k < 6; k++) {
+      const a = TAU * ((k / 6 + tt * (S.revBat ? -1 : 1)) % 1);
+      ctx.fillStyle = COL.hint; ctx.beginPath(); ctx.arc(cx + R * Math.cos(a), cy + ry * Math.sin(a), 3, 0, TAU); ctx.fill();
+    }
+  }
+  // zoom bubbles of the two legs
+  const bub = (x, kind, title) => {
+    const by = 62;
+    ctx.strokeStyle = '#3a5873'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(x, by + 58); ctx.lineTo(x, cy - 10); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#0b1622'; ctx.strokeStyle = '#3a5873'; ctx.beginPath(); ctx.arc(x, by, 34, 0, TAU); ctx.fill(); ctx.stroke();
+    wireSection(ctx, x, by - 3, 15, kind, phi);
+    const conduct = kind === 'full' || (kind === 'half' && on);
+    label(ctx, title, x, 14, COL.fg, 14);
+    pill(ctx, conduct ? '導電' : '不導電', x, by + 47, conduct ? '#1f4a3a' : '#3a2a22', conduct ? '#7ff0bd' : '#e7a18a', 13);
+  };
+  bub(clipL, kindL, kindL === 'full' ? '左腳：全磨' : '左腳：沒磨');
+  bub(clipR, kindR, kindR === 'half' ? '右腳：磨一半' : kindR === 'full' ? '右腳：全磨' : '右腳：沒磨');
+  label(ctx, '◀ 放大：漆包線的切面 ▶', cx, 40, COL.muted, 13, 'center', 500);
+  label(ctx, '銅色＝漆磨掉了', cx, 60, COL.copper, 13, 'center', 500);
+  label(ctx, '紅褐色＝還有漆', cx, 78, '#d0745a', 13, 'center', 500);
+}
+
+// ---------- side view ----------
+const SV = { cx: 210, cy: 178, R: 92, ring: 128 };
+function drawSide() {
+  const { ctx, w, h } = SD; ctx.clearRect(0, 0, w, h);
+  const { cx, cy, R, ring } = SV;
+  const phi = S.phi, on = isOn(phi);
+  const tq = torque(phi);
+  // ring showing on/off zones (in terms of where face A points)
+  ctx.lineWidth = 12;
+  const zone = (a0, a1, color) => { ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(cx, cy, ring, -a1, -a0); ctx.stroke(); };
+  if (S.mode === 'full') zone(0, TAU, 'rgba(52,196,134,.55)');
+  else if (S.mode === 'none') zone(0, TAU, 'rgba(102,121,138,.45)');
+  else { zone(-Math.PI / 2, Math.PI / 2, 'rgba(52,196,134,.55)'); zone(Math.PI / 2, 3 * Math.PI / 2, 'rgba(102,121,138,.45)'); }
+  if (S.mode === 'half') {
+    label(ctx, '通電區', cx + ring + 4, cy - ring + 8, '#7ff0bd', 14, 'left');
+    label(ctx, '斷電區', cx - ring - 4, cy - ring + 8, '#c7d3de', 14, 'right');
+    label(ctx, '(靠慣性)', cx - ring - 4, cy - ring + 26, '#c7d3de', 12, 'right', 500);
+  }
+  // magnet
+  const topN = magTopN();
+  ctx.fillStyle = topN ? COL.north : COL.south; roundRect(ctx, cx - 70, 340, 140, 26, 6); ctx.fill();
+  ctx.fillStyle = topN ? COL.south : COL.north; roundRect(ctx, cx - 70, 364, 140, 26, 6); ctx.fill();
+  label(ctx, topN ? 'N' : 'S', cx, 353, '#fff', 16); label(ctx, topN ? 'S' : 'N', cx, 377, '#fff', 15);
+
+  // coil edge-on
+  const ux = Math.cos(phi), uy = Math.sin(phi);         // along coil plane (world, y up)
+  const nx = Math.sin(phi), ny = -Math.cos(phi);        // face A normal (world)
+  const aN = faceAisN();
+  const strip = (off, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - R * ux + off * nx, cy - (-R * uy + off * ny));
+    ctx.lineTo(cx + R * ux + off * nx, cy - (R * uy + off * ny));
+    ctx.stroke();
+  };
+  if (on) { ctx.save(); ctx.shadowColor = '#ffd27a'; ctx.shadowBlur = 14; }
+  strip(4.5, on ? (aN ? COL.north : COL.south) : '#c98447');
+  strip(-4.5, on ? (aN ? COL.south : COL.north) : '#a96a35');
+  if (on) ctx.restore();
+  // face labels
+  const fa = [cx + 30 * nx, cy - 30 * ny], fb = [cx - 30 * nx, cy + 30 * ny];
+  if (on) {
+    label(ctx, aN ? 'N' : 'S', fa[0], fa[1], aN ? COL.north : COL.south, 22);
+    label(ctx, aN ? 'S' : 'N', fb[0], fb[1], aN ? COL.south : COL.north, 22);
+  } else {
+    label(ctx, 'A', fa[0], fa[1], '#8ea0b2', 16, 'center', 500);
+    label(ctx, 'B', fb[0], fb[1], '#8ea0b2', 16, 'center', 500);
+  }
+  // pointer of face A on the ring
+  const pa = Math.atan2(ny, nx);
+  const [px, py] = pt(cx, cy, ring, pa);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 8, 0, TAU); ctx.fill();
+  label(ctx, 'A', px, py + 1, '#0b1622', 11);
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
+  ctx.beginPath(); ctx.moveTo(fa[0], fa[1]); ctx.lineTo(px, py); ctx.stroke(); ctx.setLineDash([]);
+  // axle
+  ctx.fillStyle = '#e0a25f'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, TAU); ctx.fill();
+
+  // magnet interaction near the magnet
+  if (on) {
+    const aDown = ny < 0;  // face A points toward the magnet
+    const nearN = aDown ? aN : !aN;
+    const same = nearN === topN;
+    const ty = 318;
+    pill(ctx, same ? '同極相斥：推開' : '異極相吸：拉近', cx, ty, same ? '#5a2330' : '#1e3a5e', '#fff', 13);
+  }
+  // force (turn) arrow
+  const moving = Math.abs(S.omega) > 0.2;
+  const dirW = Math.sign(S.omega);
+  if (on && (Math.abs(tq) > P.FS || (moving && Math.abs(tq) > 0.5))) {
+    const d = Math.sign(tq) * 1.1;
+    const helping = !moving || Math.sign(tq) === dirW;
+    const c = helping ? COL.hint : '#ff7b7b';
+    curvedArrow(ctx, cx, cy, 58, pa - d / 2 + Math.PI, d, c, 5);
+    pill(ctx, helping ? '磁力推它轉' : '磁力把它拉回來', cx, 34, helping ? '#4a3d10' : '#5a2330', '#fff', 13);
+  } else if (moving) {
+    curvedArrow(ctx, cx, cy, 58, pa - dirW * 0.55 + Math.PI, dirW * 1.1, '#9fb2c4', 4, true);
+    pill(ctx, S.mode === 'none' || !on ? '沒有磁力，靠慣性轉' : '慣性', cx, 34, '#2a3c4e', '#e8eff6', 13);
+  }
+  if (S.dragging) pill(ctx, '用手轉動中', cx, 60, '#3a2a14', '#ffd9a0', 13);
+}
+
+// ---------- chart ----------
+function drawChart() {
+  const { ctx, w, h } = CH; ctx.clearRect(0, 0, w, h);
+  const win = 3 * S.speed, t1 = S.t, t0 = t1 - win;
+  const xs = (t) => ((t - t0) / win) * w;
+  const bandY = 8, bandH = 22;
+  ctx.fillStyle = '#2a3c4e'; ctx.fillRect(0, bandY, w, bandH);
+  const sm = S.samples;
+  ctx.fillStyle = COL.on;
+  for (let i = 1; i < sm.length; i++) if (sm[i].on) { const x0 = xs(sm[i - 1].t), x1 = xs(sm[i].t); if (x1 > 0) ctx.fillRect(x0, bandY, x1 - x0 + 0.6, bandH); }
+  label(ctx, '電流', 6, bandY + bandH / 2 + 1, '#0b1622', 12, 'left');
+  // speed line
+  const top = 42, bot = h - 12, maxW = 40;
+  ctx.strokeStyle = '#22384c'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, (top + bot) / 2); ctx.lineTo(w, (top + bot) / 2); ctx.stroke();
+  ctx.strokeStyle = COL.hint; ctx.lineWidth = 2; ctx.beginPath();
+  let started = false;
+  for (const s of sm) { const x = xs(s.t); if (x < 0) continue; const y = (top + bot) / 2 - Math.max(-1, Math.min(1, s.w / maxW)) * (bot - top) / 2; if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y); }
+  ctx.stroke();
+  label(ctx, '轉速', 6, top + 4, COL.hint, 12, 'left');
+}
+
+// ---------- explanations ----------
+function explain() {
+  const on = isOn(S.phi), tq = torque(S.phi), w = S.omega;
+  const still = Math.abs(w) < 0.05 && !S.dragging;
+  const aN = faceAisN(), topN = magTopN();
+  const poleA = aN ? '<b class="n">N</b>' : '<b class="s">S</b>';
+  const magTop = topN ? '<b class="n">N 極</b>' : '<b class="s">S 極</b>';
+  let html = '';
+  if (S.mode === 'none') {
+    html = still ? '兩隻腳的<b class="y">漆都沒磨掉</b>，漆是絕緣體，電流過不去。線圈沒有磁性，所以磁鐵對它沒有作用。<br>試著撥一下看看。'
+      : '電流過不去，線圈<b>沒有磁性</b>。它會轉，只是因為你撥了一下，靠<b class="y">慣性</b>繼續轉；可是摩擦力一直在扯後腿，所以越轉越慢，最後停下來。';
+  } else if (S.noInertia && S.mode === 'half' && still && !on) {
+    html = '<b class="y">卡住了！</b>沒有慣性的線圈，一沒有磁力推，就馬上停下來。它停在「斷電區」，永遠等不到下一次通電。<br>這證明了：<b>沒電的那半圈，要靠慣性才過得去。</b>';
+  } else if (S.noInertia && S.mode === 'half' && still) {
+    html = '<b class="y">卡住了！</b>線圈轉到 S、N 剛好對準磁鐵的位置，磁力不再推它轉，又沒有慣性能帶它往前，只好停在這裡。真實的線圈有慣性，會「滑過頭」進入斷電區，繼續轉下去。';
+  } else if (S.mode === 'full') {
+    if (still) html = '兩端全磨，線圈<b class="g">一直通電</b>，一直是電磁鐵。它被磁鐵<b>吸住</b>，停在異極面對面的位置，怎麼撥都會被拉回來。';
+    else if (Math.sign(tq) === Math.sign(w) || Math.abs(tq) < 0.5) html = `一直通電：A 面一直是 ${poleA} 極。現在磁力的方向和轉動方向<b class="y">相同</b>，推它轉。`;
+    else html = `一直通電：A 面一直是 ${poleA} 極。可是線圈<b>轉過頭</b>了，磁力變成往回拉，像踩煞車。所以它只能來回擺動，最後停下。<br>要是這半圈<b class="y">沒有電</b>就好了……`;
+  } else {
+    if (S.dragging) html = on ? `你把 A 面轉到<b class="g">通電區</b>：右腳磨掉漆的銅碰到迴紋針，電流流過線圈，A 面變成 ${poleA} 極。` : 'A 面在<b>斷電區</b>：右腳還有漆的那一半碰到迴紋針，電流被擋住，線圈沒有磁性。';
+    else if (still && !on) html = '線圈停在<b>斷電區</b>：右腳有漆的那一半碰著迴紋針，沒有電流，也就沒有磁力。所以一開始要<b class="y">用手撥一下</b>，讓它轉進通電區。';
+    else if (on) {
+      const aDown = Math.cos(S.phi) > 0;
+      const nearPole = aDown === aN ? 'N' : 'S';
+      const same = (nearPole === 'N') === topN;
+      html = `<b class="g">通電中！</b>右腳磨掉漆的那一半碰到迴紋針，電流通過，線圈變成電磁鐵（A 面是 ${poleA} 極）。<br>靠近磁鐵的是 ${nearPole === 'N' ? '<b class="n">N</b>' : '<b class="s">S</b>'} 面，磁鐵上方是 ${magTop}，${same ? '<b>同極相斥</b>，把它推開' : '<b>異極相吸</b>，把它拉過來'}，線圈就被帶著轉。`;
+    } else html = '<b>斷電中。</b>右腳有漆的那一半碰到迴紋針，電流斷了，線圈<b>沒有磁性</b>。<br>它還在轉，是因為<b class="y">慣性</b>：轉動中的線圈會想要繼續轉，就這樣滑過這半圈，回到通電區再被推一次。';
+  }
+  $('explain').innerHTML = html;
+  const st = $('status');
+  st.textContent = on ? '⚡ 通電中：線圈有磁性' : '⭘ 斷電中：線圈沒有磁性';
+  st.className = 'status ' + (on ? 'is-on' : 'is-off');
+  $('rps').textContent = Math.abs(S.omega / TAU).toFixed(1);
+  $('turns').textContent = Math.floor(Math.abs(S.phi - S.phiStart) / TAU);
+  const sm = S.samples, t0 = S.t - 3 * S.speed;
+  let onT = 0, tot = 0;
+  for (let i = 1; i < sm.length; i++) if (sm[i].t > t0) { const d = sm[i].t - sm[i - 1].t; tot += d; if (sm[i].on) onT += d; }
+  $('ratio').textContent = tot > 0 ? Math.round(onT / tot * 100) + '%' : (isOn(S.phi) ? '100%' : '0%');
+}
+
+// ---------- loop ----------
+let last = performance.now(), explainT = 0;
+function frame(now) {
+  const real = Math.min(0.05, (now - last) / 1000); last = now;
+  if (S.playing) advance(real * S.speed);
+  else if (S.dragging) record();
+  drawFront(); drawSide(); drawChart();
+  explainT -= real;
+  if (explainT <= 0) { explain(); explainT = 0.15; }
+  requestAnimationFrame(frame);
+}
+function advance(simDt) {
+  const n = Math.max(1, Math.ceil(simDt / 0.001));
+  const dt = simDt / n;
+  for (let i = 0; i < n; i++) step(dt);
+  record();
+}
+function record() {
+  S.samples.push({ t: S.t, on: isOn(S.phi), w: S.omega });
+  const cut = S.t - 3.2;
+  while (S.samples.length > 2 && S.samples[0].t < cut - 1) S.samples.shift();
+  if (S.samples.length > 4000) S.samples.splice(0, S.samples.length - 4000);
+}
+requestAnimationFrame(frame);
+
+// ---------- controls ----------
+function setPlaying(p) { S.playing = p; $('play').textContent = p ? '⏸ 暫停' : '▶ 播放'; }
+function setMode(m) {
+  S.mode = m;
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+}
+function setSpeed(v) {
+  S.speed = v;
+  document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', Number(b.dataset.speed) === v));
+}
+function reset(deg = 200) {
+  S.phi = deg * Math.PI / 180; S.omega = 0; S.phiStart = S.phi; S.hand = 0; S.handT = 0;
+  S.samples = []; explainT = 0;
+}
+function setToggle(id, v) { $(id).checked = v; S[id] = v; }
+document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); reset(); }));
+document.querySelectorAll('#speeds button').forEach(b => b.addEventListener('click', () => setSpeed(Number(b.dataset.speed))));
+$('pushCCW').addEventListener('click', () => push(1));
+$('pushCW').addEventListener('click', () => push(-1));
+$('reset').addEventListener('click', () => reset());
+$('play').addEventListener('click', () => setPlaying(!S.playing));
+$('step').addEventListener('click', () => { setPlaying(false); advance(0.02); explainT = 0; });
+['revBat', 'flipMag', 'twoBat', 'noInertia'].forEach(id => $(id).addEventListener('change', (e) => { S[id] = e.target.checked; if (id === 'noInertia') S.omega = 0; explainT = 0; }));
+
+// drag the coil in the side view
+const side = $('side');
+let dragPrev = null;
+function pointerAngle(e) {
+  const r = side.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (SD.w / r.width) - SV.cx;
+  const y = (e.clientY - r.top) * (SD.h / r.height) - SV.cy;
+  return Math.atan2(-y, x);   // world angle where face A should point
+}
+side.addEventListener('pointerdown', (e) => {
+  side.setPointerCapture(e.pointerId); side.classList.add('dragging');
+  S.dragging = true; dragPrev = { a: pointerAngle(e), t: performance.now() }; S.omega = 0;
+});
+side.addEventListener('pointermove', (e) => {
+  if (!S.dragging) return;
+  const a = pointerAngle(e), now = performance.now();
+  let d = a - dragPrev.a; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU;
+  S.phi += d;
+  const dt = Math.max(0.008, (now - dragPrev.t) / 1000);
+  S.omega = 0.6 * S.omega + 0.4 * (d / dt) * (S.playing ? 1 / S.speed : 0);
+  S.omega = Math.max(-25, Math.min(25, S.omega));
+  dragPrev = { a, t: now };
+});
+const endDrag = () => { if (!S.dragging) return; S.dragging = false; side.classList.remove('dragging'); if (S.noInertia) S.omega = 0; };
+side.addEventListener('pointerup', endDrag);
+side.addEventListener('pointercancel', endDrag);
+
+// ---------- tasks ----------
+const TASKS = [
+  { t: '任務 1　漆沒磨掉', q: '兩端都不磨，撥一下，線圈會一直轉嗎？', a: '不會。漆是絕緣體，電流過不去，線圈沒有磁性，磁鐵推不動它。它只靠手撥的慣性轉幾圈，被摩擦力慢慢停下。',
+    set: () => { setMode('none'); base(); reset(); setSpeed(1); } },
+  { t: '任務 2　兩端都全磨', q: '一直通電應該轉得更好吧？撥一下，看看線圈最後停在哪裡？', a: '它會來回擺動，最後被吸住停下。線圈一直是電磁鐵，A 面永遠是同一個極：轉過「異極相吸」的位置之後，磁力反過來把它拉回去，像踩煞車。',
+    set: () => { setMode('full'); base(); reset(); setSpeed(1); } },
+  { t: '任務 3　找出「通電的半圈」', q: '選「一端全磨＋一端磨一半」，用慢動作看：線圈 A 面在哪半邊時通電？右腳的銅（磨掉的地方）要在哪裡？', a: 'A 面在右半邊（綠色區）時通電，這時右腳磨掉漆的那一半正好朝下碰到迴紋針。另外半圈是有漆的那半碰著迴紋針，電被擋住。所以線圈每轉一圈，只有半圈有電，這就是「間歇的電生磁」。',
+    set: () => { setMode('half'); base(); reset(330); setSpeed(0.25); push(1); } },
+  { t: '任務 4　慣性在哪裡？', q: '在灰色斷電區時，線圈沒有磁性，為什麼它還能繼續轉？', a: '靠慣性。轉動中的線圈會保持轉動，就算沒有力推它，也會滑過這半圈（只是被摩擦力拖慢一點），等回到綠色區再被磁力推一次。看通電紀錄：綠色和灰色一段一段輪流出現。',
+    set: () => { setMode('half'); base(); reset(); setSpeed(0.25); push(1); } },
+  { t: '任務 5　假如沒有慣性', q: '打開「假如線圈沒有慣性」再撥一下，會發生什麼事？', a: '線圈被推到磁力不再推它的位置（S、N 正對磁鐵）就停住了，進不了斷電區，也等不到下一次通電。這證明沒電的半圈一定要靠慣性才過得去，所以叫「慣性馬達」。',
+    set: () => { setMode('half'); base(); setToggle('noInertia', true); reset(330); setSpeed(1); push(1); } },
+  { t: '任務 6　一開始為什麼要用手撥？', q: '按「重來」後線圈停在斷電區，會自己轉嗎？把線圈拖到綠色區再放開呢？', a: '停在斷電區時沒有電流，線圈沒有磁性，不會自己轉，所以要用手撥一下，讓它進到通電區。如果剛好停在通電區，有時候放開就會自己轉起來。',
+    set: () => { setMode('half'); base(); reset(); setSpeed(1); } },
+  { t: '任務 7　改變轉動方向', q: '把電池反接，或把磁鐵翻面，線圈轉的方向會怎樣？兩個都改呢？', a: '只改一個：線圈的 N、S 極（或磁鐵的極）反過來，推力方向相反，線圈改成往反方向轉。兩個都改：又變回原來的方向。（往錯的方向撥，它也會慢下來再掉頭。）',
+    set: () => { setMode('half'); base(); setToggle('revBat', true); reset(); setSpeed(1); push(-1); } },
+  { t: '任務 8　轉速和什麼有關？', q: '改用 2 顆電池，每秒轉的圈數有什麼變化？', a: '電流變大，線圈的磁性變強，每次被推得更用力，所以轉得更快。（線圈圈數、磁鐵強弱、摩擦大小也都會影響。）',
+    set: () => { setMode('half'); base(); setToggle('twoBat', true); reset(); setSpeed(1); push(1); } },
+];
+function base() { ['revBat', 'flipMag', 'twoBat', 'noInertia'].forEach(id => setToggle(id, false)); setPlaying(true); }
+const tasksEl = $('tasks');
+TASKS.forEach(k => {
+  const d = document.createElement('div'); d.className = 'task';
+  d.innerHTML = `<h3>${k.t}</h3><p class="q">${k.q}</p><button type="button">幫我設定好，開始試</button><details><summary>看答案</summary><p>${k.a}</p></details>`;
+  d.querySelector('button').addEventListener('click', () => { k.set(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  tasksEl.appendChild(d);
+});
+
+setMode('half'); setSpeed(1);
+})();
+</script>
+</html>
