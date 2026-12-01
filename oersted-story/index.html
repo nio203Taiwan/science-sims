@@ -225,7 +225,7 @@
       <div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex flex-col gap-1">
           <div class="text-sm sm:text-base font-bold text-slate-200">作答者：<span id="who-inline" class="text-sky-300"></span></div>
-          <div class="text-xs sm:text-sm text-slate-400">每題第一次就答對得 20 分；答錯可以再試（最多 3 次），但不加分。</div>
+          <div class="text-xs sm:text-sm text-slate-400">選擇題只能選一次；填充題答錯會給影片時間點和線索，可以再試一次。每題答對得 20 分。</div>
         </div>
 
         <!-- Score & Progress -->
@@ -250,7 +250,7 @@
       <div class="glass-card rounded-2xl p-5 sm:p-6 border border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div class="space-y-1 text-center sm:text-left">
           <h3 id="summary-title" class="text-lg sm:text-xl font-bold text-white">5 題都完成後，會自動出現你的成績報告</h3>
-          <p id="summary-subtitle" class="text-sm sm:text-base text-slate-300">3 題選擇題＋2 題填充題，每題第一次就答對得 20 分，滿分 100 分。</p>
+          <p id="summary-subtitle" class="text-sm sm:text-base text-slate-300">3 題選擇題＋2 題無提示填充題，每題答對得 20 分，滿分 100 分。</p>
         </div>
         <div class="flex items-center gap-3">
           <button onclick="viewReport()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-amber-500 hover:from-sky-400 hover:to-amber-400 text-slate-950 font-black text-base shadow-lg transition flex items-center gap-2">
@@ -557,6 +557,9 @@
         placeholder: "請在此輸入你的答案（2個字，不提供提示詞喔！）",
         acceptedAnswers: ["電流", "電流通過"],
         displayAnswer: "電流",
+        hintTimeLabel: "06:25 動畫解釋段落",
+        hintTimeUrl: "https://youtu.be/pw8L33IQAYk?t=385",
+        hintCue: "請回看影片 06:25 的動畫說明：當把金屬絲換成不導電的木頭和玻璃時，電無法流動就沒有磁力；只有電路接通、電在導線中「流動」時才會產生磁力。這種「正在流動的電」稱為什麼？（2個字，第1個字是「電」）",
         explanation: "【解析（影片 06:25）】動畫與實驗總結明確指出：能產生磁力的果真不是電跑到金屬身上，而是電路接通時流過導線的「電流」！因此這個現象被稱為「電流磁效應」。"
       },
       {
@@ -568,6 +571,9 @@
         placeholder: "請在此輸入你的答案（3個字，不提供提示詞喔！）",
         acceptedAnswers: ["指南針", "指北針", "羅盤", "磁針"],
         displayAnswer: "指南針（或指北針）",
+        hintTimeLabel: "04:08 意外發現段落",
+        hintTimeUrl: "https://youtu.be/pw8L33IQAYk?t=248",
+        hintCue: "請回看影片 04:08 厄斯特做實驗的桌面，或是看一看這部影片的標題《跟著磁力走，尋找人生的＿＿＿！》：航海家與科學家用來辨認南北方向、裡面有一根會轉動的磁針的器材叫什麼？（3個字）",
         explanation: "【解析（影片 04:08–09:16）】影片中厄斯特正是透過導線一旁的「指南針」（自然課本亦稱「指北針」）指針偏轉，看不見的磁力才被觀察到，也成為改變他人生與科學史的指南針！"
       }
     ];
@@ -661,8 +667,9 @@
     // 部署 Apps Script 網頁應用程式後，把結尾是 /exec 的網址貼在下面的引號裡
     const GAS_URL = '';
     const PAGE_KEY = 'oersted-story';
-    const MAX_TRIES = 3;   // 每題最多試 3 次，第 3 次還沒答對就公布答案
-    const PTS = 20;        // 第一次就答對才得 20 分
+    const PTS = 20;        // 每題答對得 20 分
+    // 選擇題只能選一次；填充題第 1 次答錯會給影片時間點與思考線索，可以再試 1 次
+    function maxTries(q) { return q.type === 'fill' ? 2 : 1; }
 
     function setSync(ok) {
       const m = document.getElementById('store-mode');
@@ -802,19 +809,18 @@
       const q = QUIZ_QUESTIONS.find((item) => item.id === qId);
       const st = userState.qs[qId];
       if (!q || st.resolved) return;
-      if (q.type === 'mcq' && st.tries.some((t) => t.answer === ans)) return;
       const ok = isRight(q, ans);
       st.tries.push({ answer: ans, correct: ok });
       const n = st.tries.length;
       if (ok) { st.resolved = true; st.firstCorrect = (n === 1); }
-      else if (n >= MAX_TRIES) { st.resolved = true; }
+      else if (n >= maxTries(q)) { st.resolved = true; }
       record('作答', {
         q: qId,
         answer: answerText(q, ans),
         result: ok ? '答對' : '答錯',
         attempt: n,
-        score: ok && n === 1 ? PTS : 0,
-        detail: ok ? (n === 1 ? '第一次就答對' : `第 ${n} 次才答對`) : (n >= MAX_TRIES ? '試了 3 次，已公布答案' : '')
+        score: ok ? PTS : 0,
+        detail: ok ? (n === 1 ? '第一次就答對' : '看了影片提示後答對') : (n >= maxTries(q) ? '已公布答案' : '答錯，顯示影片提示')
       });
       saveState();
       renderQuiz();
@@ -833,8 +839,10 @@
       let answered = 0, score = 0, first = 0;
       QUIZ_QUESTIONS.forEach((q) => {
         const st = userState.qs[q.id];
+        const n = st.tries.length;
         if (st.resolved) answered++;
-        if (st.firstCorrect) { score += PTS; first++; }
+        if (st.resolved && st.tries[n - 1].correct) score += PTS;
+        if (st.firstCorrect) first++;
       });
       return { answered, score, first };
     }
@@ -847,7 +855,7 @@
         const tries = st.tries.length;
         const lastWrong = tries > 0 && !st.tries[tries - 1].correct;
         const statusBorder = !st.resolved
-          ? (lastWrong ? 'border-amber-500/70' : 'border-slate-700/80')
+          ? (lastWrong ? 'border-amber-400/80 bg-amber-950/25' : 'border-slate-700/80')
           : (st.tries[tries - 1].correct ? 'border-emerald-500/70 bg-emerald-950/20' : 'border-rose-500/70 bg-rose-950/20');
 
         let interactionHTML = '';
@@ -887,7 +895,7 @@
                   class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-base text-white placeholder-slate-400 focus:outline-none focus:border-amber-400 disabled:opacity-80">
                 <button type="button" ${st.resolved ? 'disabled' : ''} onclick="checkSingleQuestion(${q.id})"
                   class="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-base transition shrink-0 disabled:opacity-40">
-                  送出此題答案
+                  ${lastWrong ? '再試一次（第 2 次送出）' : '送出此題答案'}
                 </button>
               </div>
               ${st.tries.filter((t) => !t.correct).length ? `<p class="text-sm text-slate-400">我寫過的答案：${st.tries.filter((t) => !t.correct).map((t) => String(t.answer).replace(/</g, '&lt;')).join('、')}</p>` : ''}
@@ -898,17 +906,22 @@
         if (st.resolved) {
           const ok = st.tries[tries - 1].correct;
           const head = ok
-            ? (st.firstCorrect ? `✅ 第一次就答對！（+${PTS} 分）` : `✅ 答對了！（第 ${tries} 次才答對，這題不加分）`)
-            : `❌ 已經試了 ${MAX_TRIES} 次，正確答案是：【${q.type === 'mcq' ? q.options[q.correctIndex] : q.displayAnswer}】`;
+            ? `✅ 答對了！（+${PTS} 分）${tries > 1 ? '【太棒了！根據提示線索推理成功！】' : ''}`
+            : `❌ ${q.type === 'fill' ? '第 2 次挑戰結束！' : '再想一想！'}正確答案是：【${q.type === 'mcq' ? q.options[q.correctIndex] : q.displayAnswer}】`;
           feedbackHTML = `
             <div class="mt-3.5 p-4 rounded-xl border ${ok ? 'bg-emerald-950/50 border-emerald-500/50 text-emerald-200' : 'bg-rose-950/50 border-rose-500/50 text-rose-200'} text-base space-y-1.5">
               <div class="font-bold">${head}</div>
               <p class="text-slate-100 leading-relaxed">${q.explanation}</p>
             </div>`;
-        } else if (lastWrong) {
+        } else if (lastWrong && q.type === 'fill') {
           feedbackHTML = `
-            <div class="mt-3.5 p-4 rounded-xl border bg-amber-950/40 border-amber-500/50 text-amber-200 text-base">
-              <div class="font-bold">🤔 再想一想！回到影片 ${q.timeTag} 找線索，再試一次（還可以試 ${MAX_TRIES - tries} 次）。</div>
+            <div class="mt-3.5 p-4 rounded-xl border bg-amber-950/60 border-amber-400/70 text-amber-200 text-base space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-bold text-amber-300">💡 第 1 次作答未命中！先別急著看答案，給你一個影片時間點與思考線索：</div>
+                ${q.hintTimeUrl ? `<a href="${q.hintTimeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 text-sm font-bold transition"><span>🎬 點此重看 ${q.hintTimeLabel}</span></a>` : ''}
+              </div>
+              <p class="text-slate-100 leading-relaxed">${q.hintCue || ''}</p>
+              <p class="text-sm text-amber-300/90 font-semibold">👉 請在上方輸入框修改答案後，再按一次「再試一次（第 2 次送出）」！（若第 2 次仍答錯才會公布標準答案喔）</p>
             </div>`;
         }
 
@@ -935,10 +948,12 @@
       userState.finished = true;
       saveState();
       const tries = QUIZ_QUESTIONS.map((q) => `第${q.id}題 ${userState.qs[q.id].tries.length} 次`).join('、');
-      const wrong = QUIZ_QUESTIONS.filter((q) => !userState.qs[q.id].firstCorrect).map((q) => q.id).join(',');
+      const lastOk = (q) => { const t = userState.qs[q.id].tries; return t.length && t[t.length - 1].correct; };
+      const wrong = QUIZ_QUESTIONS.filter((q) => !lastOk(q)).map((q) => q.id).join(',');
+      const hinted = QUIZ_QUESTIONS.filter((q) => lastOk(q) && !userState.qs[q.id].firstCorrect).map((q) => q.id).join(',');
       const secs = Math.round((Date.now() - (userState.startedAt || Date.now())) / 1000);
       if (player && !player.demo) {
-        Store.send('finish', { cls: player.cls, name: player.name, score, first, wrong, tries, secs, run: userState.run });
+        Store.send('finish', { cls: player.cls, name: player.name, score, first, wrong, hinted, tries, secs, run: userState.run });
       }
       applyAccess();
       showReport(true);
@@ -959,10 +974,10 @@
       document.getElementById('report-student-tag').textContent = `${label} 的觀影檢測報告（第 ${userState.run} 次作答）`;
       const heading = document.getElementById('report-heading');
       if (score === 100) {
-        heading.textContent = '🎉 滿分（100 分）！5 題都是第一次就答對！';
+        heading.textContent = first === 5 ? '🎉 滿分（100 分）！5 題都是第一次就答對！' : '🎉 滿分（100 分）！你把 3:21 之後的每個實驗細節都看懂了！';
         if (celebrate && window.confetti) confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
       } else if (score >= 60) {
-        heading.textContent = `👍 ${score} 分！第一次就答對 ${first} 題，看看哪一題的細節還可以更精準！`;
+        heading.textContent = `👍 獲得 ${score} 分！已經掌握核心觀念，看看哪一題細節還可以更精準！`;
       } else {
         heading.textContent = `💪 ${score} 分！建議打開「影片解析」或重看 03:21~09:16 再複習一次！`;
       }
@@ -970,9 +985,9 @@
         const st = userState.qs[q.id];
         const n = st.tries.length;
         const ok = st.tries[n - 1].correct;
-        const msg = st.firstCorrect ? '第一次就答對！'
-          : ok ? `第 ${n} 次才答對。`
-          : `試了 ${MAX_TRIES} 次，正確答案是「${q.type === 'mcq' ? q.options[q.correctIndex] : q.displayAnswer}」。`;
+        const msg = st.firstCorrect ? '答對！已掌握該段細節。'
+          : ok ? '看了影片提示後答對！'
+          : `待加強 — 正確答案為「${q.type === 'mcq' ? q.options[q.correctIndex] : q.displayAnswer}」。`;
         return `<div class="flex items-start gap-2"><span>${st.firstCorrect ? '🟢' : ok ? '🟡' : '🔴'}</span><span><strong>第 ${q.id} 題（${q.timeTag}）：</strong>${msg}</span></div>`;
       }).join('');
       document.getElementById('report-body').innerHTML = `
@@ -1032,7 +1047,7 @@
         `${label} ｜ 總分：${score} / 100 分（第 ${userState.run} 次作答）`,
         ...QUIZ_QUESTIONS.map((q) => {
           const st = userState.qs[q.id]; const n = st.tries.length;
-          return `第${q.id}題 (${q.timeTag})：${st.firstCorrect ? '✅ 第一次就答對' : (n && st.tries[n - 1].correct ? `🟡 第 ${n} 次答對` : '❌ 答錯')}`;
+          return `第${q.id}題 (${q.timeTag})：${st.firstCorrect ? '✅ 答對' : (n && st.tries[n - 1].correct ? '🟡 看提示後答對' : '❌ 答錯')}`;
         })
       ];
       copyTextToClipboard(lines.join('\n'), '已複製你的作答成績紀錄！');
