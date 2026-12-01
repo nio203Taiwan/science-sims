@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>奧斯特（厄斯特）發現電流磁效應｜影片觀看檢測</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    :root {
+      /* Fluid root font-size scales automatically across devices, multiplied by user zoom factor */
+      --font-scale: 1;
+      font-size: calc(clamp(16px, 1.15vw + 12px, 21px) * var(--font-scale));
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      line-height: 1.65;
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .option-btn {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .option-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .compass-needle {
+      transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-origin: 50% 50%;
+    }
+    .glow-amber {
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.35);
+    }
+    .glow-sky {
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
+    }
+    .cls-pill { cursor: pointer; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500 selection:text-white">
+
+  <!-- 報到 -->
+  <div id="login-overlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur flex items-center justify-center p-4 hidden">
+    <form id="login-form" class="w-full max-w-md glass-card rounded-2xl p-6 space-y-4" novalidate>
+      <div class="text-center text-4xl" aria-hidden="true">🎬🧭</div>
+      <h2 class="text-2xl font-black text-white text-center">影片檢測報到處</h2>
+      <p class="text-slate-300 text-center text-base">選班級、輸入座號和姓名再開始。每一次作答都會記錄下來，老師看得到你的學習歷程。</p>
+      <fieldset class="space-y-2">
+        <legend class="font-bold text-slate-200 mb-2">① 你的班級</legend>
+        <div class="grid grid-cols-3 gap-2">
+          <label><input type="radio" name="cls" value="601" class="peer sr-only" checked><span class="cls-pill block text-center py-2.5 rounded-xl border border-slate-600 text-slate-200 font-bold peer-checked:bg-sky-500 peer-checked:text-slate-950 peer-checked:border-sky-400">601</span></label>
+          <label><input type="radio" name="cls" value="602" class="peer sr-only"><span class="cls-pill block text-center py-2.5 rounded-xl border border-slate-600 text-slate-200 font-bold peer-checked:bg-sky-500 peer-checked:text-slate-950 peer-checked:border-sky-400">602</span></label>
+          <label><input type="radio" name="cls" value="其他" id="cls-other" class="peer sr-only"><span class="cls-pill block text-center py-2.5 rounded-xl border border-slate-600 text-slate-200 font-bold peer-checked:bg-sky-500 peer-checked:text-slate-950 peer-checked:border-sky-400">其他</span></label>
+        </div>
+        <input id="cls-other-text" maxlength="10" placeholder="請輸入班級，例如 603" class="hidden w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white focus:outline-none focus:border-sky-400">
+      </fieldset>
+      <div class="space-y-2">
+        <label for="login-name" class="block font-bold text-slate-200">② 你的座號和姓名</label>
+        <input id="login-name" maxlength="12" autocomplete="off" placeholder="例如：05王小明" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white focus:outline-none focus:border-sky-400">
+      </div>
+      <p id="login-err" class="hidden text-rose-300 font-bold" role="alert"></p>
+      <button type="submit" class="w-full px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-amber-500 text-slate-950 font-black text-base shadow-lg">開始作答 →</button>
+      <button type="button" id="demo-btn" class="block mx-auto text-sm font-bold text-sky-300 underline">老師示範模式（不記錄成績）</button>
+    </form>
+  </div>
+
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3.5 sm:px-6">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-sky-500 flex items-center justify-center text-slate-950 font-black shadow-lg shrink-0">
+          <i data-lucide="compass" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 text-sm font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">國小自然六年級・電磁作用</span>
+            <span class="px-2.5 py-0.5 text-sm font-semibold rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">03:21 ~ 09:16 觀影檢核</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight mt-0.5">跟著磁力走，尋找人生的指南針！【LIS科學史】觀影檢測</h1>
+          <p class="text-xs sm:text-sm text-slate-400">影片裡的「厄斯特」就是課本裡的「奧斯特」</p>
+        </div>
+      </div>
+
+        <!-- 作答者 -->
+        <div id="player-chip" class="hidden flex items-center gap-2 bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-700">
+          <span class="text-sm font-bold text-white">🧭 <span id="player-label"></span></span>
+          <span id="store-mode" class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-700 text-slate-200"></span>
+          <button type="button" id="switch-btn" class="text-xs font-bold text-sky-300 underline">換人</button>
+        </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Responsive Font Size Switcher -->
+        <div class="flex items-center gap-1 bg-slate-800/90 p-1 rounded-xl border border-slate-700" aria-label="字體大小調整">
+          <span class="text-xs font-bold text-slate-400 px-2 hidden sm:inline">字級：</span>
+          <button id="font-btn-normal" onclick="setFontScale(1, 'normal')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition">
+            適中
+          </button>
+          <button id="font-btn-large" onclick="setFontScale(1.15, 'large')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">
+            放大
+          </button>
+          <button id="font-btn-xlarge" onclick="setFontScale(1.3, 'xlarge')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">
+            特大(大屏)
+          </button>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 bg-slate-800/90 p-1 rounded-xl border border-slate-700/70" aria-label="主要功能切換">
+          <button id="nav-quiz" onclick="switchTab('quiz')" class="px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1.5 transition-all bg-sky-500 text-slate-950 shadow">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>互動式測驗 (5題)</span>
+          </button>
+          <button id="nav-analysis" onclick="switchTab('analysis')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white">
+            <i data-lucide="film" class="w-4 h-4"></i>
+            <span>3:21後影片解析</span>
+          </button>
+          <button id="nav-teacher" onclick="switchTab('teacher')" class="hidden px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white">
+            <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            <span>教師命題解析</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:px-6 space-y-6">
+
+    <!-- Quick Video Anchor Banner + Mini Interactive Simulator -->
+    <section class="glass-card rounded-2xl p-5 sm:p-6 border border-slate-700/80">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <!-- Left Info -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="inline-flex items-center gap-2 text-sm font-bold text-amber-300 bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/20">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+            <span>指定觀看區段：從 3 分 21 秒（03:21）觀看至影片結束（09:16）</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-bold text-white leading-snug">
+            為什麼厄斯特一開始把金屬線電到「燒紅了」都沒磁性，後來卻意外讓指南針轉動了？
+          </h2>
+          <p class="text-base text-slate-200 leading-relaxed">
+            請先確認你已看完影片 <strong class="text-sky-300">03:21 之後</strong> 的實驗故事，也可以使用右側的「厄斯特實驗盲點模擬器」體驗當年他「斷電後才測」與「通電當下測試」的關鍵差異，再完成下方 5 題觀影細節挑戰！
+          </p>
+          <div class="pt-1 flex flex-wrap items-center gap-3">
+            <a href="https://youtu.be/pw8L33IQAYk?t=201" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm sm:text-base font-bold shadow transition">
+              <i data-lucide="play-circle" class="w-5 h-5"></i>
+              <span>點此從 3 分 21 秒開始觀看 YouTube 影片</span>
+            </a>
+            <button onclick="switchTab('analysis')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm sm:text-base font-semibold border border-slate-600 transition">
+              <i data-lucide="list-filter" class="w-5 h-5 text-sky-400"></i>
+              <span>查看 03:21~09:16 重點時間軸</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Interactive Mini Demo: Oersted's Error vs Discovery -->
+        <div class="lg:col-span-5 bg-slate-900/90 rounded-xl p-4 sm:p-5 border border-slate-700/80 flex flex-col justify-between space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm font-bold text-sky-300 flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+              互動體驗：厄斯特「初期錯誤」vs「意外發現」
+            </span>
+            <span id="sim-badge" class="text-xs font-bold px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 border border-slate-700">目前狀態：尚未通電</span>
+          </div>
+
+          <!-- Visual SVG Circuit & Compass -->
+          <div class="relative bg-slate-950 rounded-xl p-4 border border-slate-800 flex items-center justify-around min-h-[7.5rem]">
+            <!-- Wire representation -->
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="text-xs text-slate-400 font-medium">金屬導線狀態</div>
+              <div id="sim-wire" class="w-36 h-4 rounded-full bg-amber-700/60 border border-amber-500/40 transition-all duration-300 flex items-center justify-center px-2">
+                <span id="sim-wire-text" class="text-xs font-bold text-slate-200 truncate">未通電</span>
+              </div>
+              <div id="sim-current-flow" class="text-xs font-bold text-slate-400">無電流通過</div>
+            </div>
+
+            <!-- Compass representation -->
+            <div class="flex flex-col items-center">
+              <div class="w-16 h-16 rounded-full border-2 border-slate-600 bg-slate-900 flex items-center justify-center relative shadow-inner">
+                <span class="absolute top-0.5 text-[10px] font-bold text-red-400">N</span>
+                <span class="absolute bottom-0.5 text-[10px] font-bold text-slate-400">S</span>
+                <span class="absolute right-1 text-[9px] text-slate-500">E</span>
+                <span class="absolute left-1 text-[9px] text-slate-500">W</span>
+                <!-- Needle -->
+                <svg id="sim-needle" class="w-12 h-12 compass-needle" viewBox="0 0 40 40">
+                  <polygon points="20,4 24,20 16,20" fill="#ef4444" />
+                  <polygon points="20,36 24,20 16,20" fill="#94a3b8" />
+                  <circle cx="20" cy="20" r="2.5" fill="#f8fafc" />
+                </svg>
+              </div>
+              <span id="sim-compass-label" class="text-xs font-bold text-slate-300 mt-1.5">指南針：不偏轉</span>
+            </div>
+          </div>
+
+          <!-- Sim Controls -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button onclick="runSimulation('error')" class="px-3 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5">
+              <i data-lucide="flame" class="w-4 h-4 text-amber-400 shrink-0"></i>
+              <span>① 03:21 電完斷電後才測</span>
+            </button>
+            <button onclick="runSimulation('discovery')" class="px-3 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5">
+              <i data-lucide="compass" class="w-4 h-4 text-sky-400 shrink-0"></i>
+              <span>② 04:08 通電瞬間放旁邊</span>
+            </button>
+          </div>
+          <p id="sim-explanation" class="text-xs sm:text-sm text-slate-200 bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-700/60 leading-relaxed">
+            👆 點擊上方兩個按鈕，比較厄斯特「一開始實驗的錯誤」與「04:08 意外發現」的差別！
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: INTERACTIVE QUIZ (5 QUESTIONS) ==================== -->
+    <section id="view-quiz" class="space-y-6">
+      <!-- Student Info & Progress Bar -->
+      <div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <div class="text-sm sm:text-base font-bold text-slate-200">作答者：<span id="who-inline" class="text-sky-300"></span></div>
+          <div class="text-xs sm:text-sm text-slate-400">每題第一次就答對得 20 分；答錯可以再試（最多 3 次），但不加分。</div>
+        </div>
+
+        <!-- Score & Progress -->
+        <div class="flex items-center justify-between sm:justify-end gap-4">
+          <div class="text-left sm:text-right">
+            <div class="text-xs sm:text-sm text-slate-400 font-medium">作答進度與得分</div>
+            <div class="text-base sm:text-lg font-black text-white">
+              已完成 <span id="answered-count" class="text-sky-400">0</span> / 5 題 ｜ 得分：<span id="current-score" class="text-amber-400">0</span> / 100 分
+            </div>
+          </div>
+          <button onclick="resetQuiz()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold border border-slate-700 transition flex items-center gap-1.5">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>重新作答</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Questions List Container -->
+      <div id="questions-container" class="space-y-6"></div>
+
+      <!-- Final Submit & Result Summary Card -->
+      <div class="glass-card rounded-2xl p-5 sm:p-6 border border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="space-y-1 text-center sm:text-left">
+          <h3 id="summary-title" class="text-lg sm:text-xl font-bold text-white">5 題都完成後，會自動出現你的成績報告</h3>
+          <p id="summary-subtitle" class="text-sm sm:text-base text-slate-300">3 題選擇題＋2 題填充題，每題第一次就答對得 20 分，滿分 100 分。</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="viewReport()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-amber-500 hover:from-sky-400 hover:to-amber-400 text-slate-950 font-black text-base shadow-lg transition flex items-center gap-2">
+            <i data-lucide="award" class="w-5 h-5"></i>
+            <span>查看我的成績報告</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Diagnostic Report Modal/Banner (Hidden initially) -->
+      <div id="diagnostic-report" class="hidden glass-card rounded-2xl p-6 border-2 border-sky-400/60 glow-sky space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-4">
+          <div class="flex items-center gap-3.5">
+            <div id="report-badge-icon" class="w-14 h-14 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 font-black text-2xl">
+              100
+            </div>
+            <div>
+              <div id="report-student-tag" class="text-sm font-bold text-sky-300">觀影細節檢核報告</div>
+              <h3 id="report-heading" class="text-xl sm:text-2xl font-black text-white">太棒了！你已完全掌握厄斯特發現電流磁效應的關鍵細節！</h3>
+            </div>
+          </div>
+          <button onclick="copyStudentResult()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 text-sm font-bold flex items-center gap-2 transition">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span id="copy-result-text">複製我的作答紀錄</span>
+          </button>
+        </div>
+        <div id="report-body" class="text-sm sm:text-base text-slate-200 leading-relaxed space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: VIDEO TIMELINE ANALYSIS (03:21 ~ 09:16) ==================== -->
+    <section id="view-analysis" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/80 pb-4">
+          <div>
+            <span class="text-xs sm:text-sm font-bold text-amber-400 uppercase tracking-wider">Video Content Analysis (03:21 - 09:16)</span>
+            <h2 class="text-xl sm:text-2xl font-black text-white mt-0.5">《跟著磁力走，尋找人生的指南針！》3分21秒後深度解析</h2>
+          </div>
+          <a href="https://lis.org.tw/posts/127" target="_blank" rel="noopener noreferrer" class="text-sm font-semibold text-sky-400 hover:text-sky-300 underline flex items-center gap-1">
+            <span>資料來源：LIS 情境科學教材官網</span>
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+          </a>
+        </div>
+
+        <p class="text-base text-slate-200 leading-relaxed">
+          在影片前段（00:00–03:20），介紹了 18 世紀末富蘭克林風箏實驗與軍艦被閃電擊中後「鐵製品竟變成磁鐵」的奇特現象，以及厄斯特受好友芮特（Ritter）啟發，堅信「電與磁可以互相轉換」。從 <strong class="text-amber-300">03:21 開始至片尾 09:16</strong>，則是厄斯特從「實驗失敗盲點」走向「意外發現與嚴謹求證」的四大關鍵階段：
+        </p>
+
+        <!-- Timeline Cards -->
+        <div id="timeline-container" class="space-y-4 pt-2"></div>
+
+        <!-- Comparison Table: Oersted's Mental Model Shift -->
+        <div class="pt-4">
+          <h3 class="text-lg font-bold text-sky-300 mb-3 flex items-center gap-2">
+            <i data-lucide="git-compare" class="w-5 h-5"></i>
+            <span>科學史思維轉折對照表（為什麼厄斯特一開始做不出來？）</span>
+          </h3>
+          <div class="overflow-x-auto rounded-xl border border-slate-700">
+            <table class="w-full text-left border-collapse text-sm sm:text-base">
+              <thead>
+                <tr class="bg-slate-800/90 text-slate-200 border-b border-slate-700">
+                  <th class="p-3.5 font-bold">比較項目</th>
+                  <th class="p-3.5 font-bold text-amber-300">初期失敗的實驗（03:21 – 04:07）</th>
+                  <th class="p-3.5 font-bold text-sky-300">突破盲點的成功實驗（04:08 – 08:15）</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800 bg-slate-900/60">
+                <tr>
+                  <td class="p-3.5 font-semibold text-slate-200">厄斯特的假設</td>
+                  <td class="p-3.5 text-slate-200">誤以為「電跑到金屬身上」就會讓金屬變成永久磁鐵（以為<strong class="text-amber-300">通完電的金屬本身會有磁性</strong>）。</td>
+                  <td class="p-3.5 text-slate-200">猜想並證實：能產生磁力的不是靜止的電或通完電的金屬，而是正在流動的<strong class="text-sky-300">「電流」</strong>。</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-semibold text-slate-200">測試指南針的時機</td>
+                  <td class="p-3.5 text-slate-200">拿電池把各種金屬電到燒紅後，<strong class="text-amber-300">等電完（斷電後）</strong>才把金屬拿到指南針附近測試。</td>
+                  <td class="p-3.5 text-slate-200">指南針直接放在導線旁邊，在<strong class="text-sky-300">電路接通（通電）的當下</strong>即時觀察指針偏轉。</td>
+                </tr>
+                <tr>
+                  <td class="p-3.5 font-semibold text-slate-200">觀察到的結果</td>
+                  <td class="p-3.5 text-slate-200">無論換哪一種金屬、就算燒紅了，電完後指南針<strong class="text-amber-300">完全不會偏轉</strong>。</td>
+                  <td class="p-3.5 text-slate-200">通電瞬間指南針<strong class="text-sky-300">立刻轉動偏轉</strong>；換成不導電的<strong class="text-sky-300">木頭和玻璃</strong>（無電流）則不偏轉。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: TEACHER GUIDE & EXPORT ==================== -->
+    <section id="view-teacher" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-4">
+          <div>
+            <span class="text-xs sm:text-sm font-bold text-emerald-400 uppercase tracking-wider">Teacher's Guide & Question Bank</span>
+            <h2 class="text-xl sm:text-2xl font-black text-white mt-0.5">教師命題雙向細目與課堂應用指南（3題選擇＋2題無提示填充）</h2>
+          </div>
+          <button onclick="copyTeacherQuestionBank()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm sm:text-base shadow transition flex items-center gap-2">
+            <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+            <span id="copy-bank-btn-text">一鍵複製 5 題完整題庫與詳解</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-700/80 space-y-2">
+            <div class="text-sm font-bold text-amber-400 flex items-center gap-1.5">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+              <span>防跳看設計（03:21~片尾全覆蓋）</span>
+            </div>
+            <p class="text-sm text-slate-200 leading-relaxed">
+              5 道題目依序對應 <strong>03:21 初期盲點</strong> ➔ <strong>04:08 意外轉折</strong> ➔ <strong>06:25 六十幾次對照實驗（木頭與玻璃）</strong> ➔ <strong>核心概念總結（電流與指南針）</strong>，且填充題不提供詞庫提示，學生必須完整看到片尾才能作答。
+            </p>
+          </div>
+          <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-700/80 space-y-2">
+            <div class="text-sm font-bold text-sky-400 flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>呼應六年級「電磁作用」破除迷思</span>
+            </div>
+            <p class="text-sm text-slate-200 leading-relaxed">
+              第 1 題與第 4 題直接扣合六年級學生最常出現的「把通電導線當成永久磁鐵」迷思，幫助學生在動手做活動 2-1 前，先建立「有電流才有磁場、斷電即消失」的清楚概念。
+            </p>
+          </div>
+          <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-700/80 space-y-2">
+            <div class="text-sm font-bold text-emerald-400 flex items-center gap-1.5">
+              <i data-lucide="flask-conical" class="w-4 h-4"></i>
+              <span>凸顯科學探究的「控制與對照」</span>
+            </div>
+            <p class="text-sm text-slate-200 leading-relaxed">
+              第 3 題特別考出影片後半段「厄斯特做了六十幾次實驗，還把金屬絲換成不導電的木頭和玻璃」，讓學生體會科學家不會只憑一次意外就下結論，而是透過改變導電材質來驗證假設。
+            </p>
+          </div>
+        </div>
+
+        <!-- Complete Answer Key Table -->
+        <div class="overflow-x-auto rounded-xl border border-slate-700">
+          <table class="w-full text-left border-collapse text-sm sm:text-base">
+            <thead>
+              <tr class="bg-slate-800 text-slate-200 border-b border-slate-700">
+                <th class="p-3.5 font-bold w-20">題號</th>
+                <th class="p-3.5 font-bold w-24">題型</th>
+                <th class="p-3.5 font-bold w-32">影片時間段</th>
+                <th class="p-3.5 font-bold">檢核重點與題目摘要</th>
+                <th class="p-3.5 font-bold w-56">標準答案</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800 bg-slate-900/60">
+              <tr>
+                <td class="p-3.5 font-bold text-sky-400">第 1 題</td>
+                <td class="p-3.5"><span class="px-2.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-xs font-bold">單選題</span></td>
+                <td class="p-3.5 font-mono text-amber-300">03:21 - 04:07</td>
+                <td class="p-3.5 text-slate-200">厄斯特一開始把各種金屬電到燒紅仍測不出磁性的最主要錯誤是什麼？</td>
+                <td class="p-3.5 font-bold text-emerald-400">(B) 以為通完電的電線（金屬）就會有磁性，等斷電後才拿去測</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 font-bold text-sky-400">第 2 題</td>
+                <td class="p-3.5"><span class="px-2.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-xs font-bold">單選題</span></td>
+                <td class="p-3.5 font-mono text-amber-300">04:08 - 06:24</td>
+                <td class="p-3.5 text-slate-200">厄斯特在什麼意外巧合下，第一次看見指南針發生偏轉？</td>
+                <td class="p-3.5 font-bold text-emerald-400">(C) 指南針剛好放在要通電的導線旁，電路接通瞬間指針就轉動了</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 font-bold text-sky-400">第 3 題</td>
+                <td class="p-3.5"><span class="px-2.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-xs font-bold">單選題</span></td>
+                <td class="p-3.5 font-mono text-amber-300">06:25 - 08:15</td>
+                <td class="p-3.5 text-slate-200">厄斯特後來做了六十幾次實驗求證，曾把金屬絲換成哪兩種不導電材質？</td>
+                <td class="p-3.5 font-bold text-emerald-400">(B) 木頭和玻璃</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 font-bold text-amber-400">第 4 題</td>
+                <td class="p-3.5"><span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">填充題</span></td>
+                <td class="p-3.5 font-mono text-amber-300">06:25 - 08:15</td>
+                <td class="p-3.5 text-slate-200">真正能產生磁力的不是通完電的金屬，而是電路接通時流過電線的「＿＿＿＿」。</td>
+                <td class="p-3.5 font-bold text-emerald-400">電流</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 font-bold text-amber-400">第 5 題</td>
+                <td class="p-3.5"><span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">填充題</span></td>
+                <td class="p-3.5 font-mono text-amber-300">04:08 - 09:16</td>
+                <td class="p-3.5 text-slate-200">厄斯特是觀察放在通電電線旁的「＿＿＿＿」指針發生偏轉，才發現電流磁效應。</td>
+                <td class="p-3.5 font-bold text-emerald-400">指南針（或指北針）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-5 py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm sm:text-base shadow-xl flex items-center gap-2">
+    <i data-lucide="check-circle" class="w-5 h-5"></i>
+    <span id="toast-msg">已複製到剪貼簿！</span>
+  </div>
+
+  <script>
+    // ==================== GROUNDED DATA ====================
+    const TIMELINE_DATA = [
+      {
+        time: "03:21 – 04:07",
+        badge: "階段一｜初期實驗的盲點",
+        title: "狂電各種金屬到燒紅，為什麼還是沒有磁性？",
+        color: "amber",
+        summary: "伏打電池發明後，厄斯特想在實驗室裡重現「閃電把鐵針變成磁鐵」的現象。但他當時還不知道電流磁效應，誤以為「被閃電打到後有磁力，是電跑到金屬身上所造成的」——也就是以為「通完電後的電線（金屬）本身就會變成磁鐵」。",
+        details: [
+          "實驗操作：厄斯特拿電池去電各種不同的金屬，甚至把金屬絲都電到「燒紅了」。",
+          "關鍵錯誤：他總是等「電完（斷電）後」，才把金屬拿到指南針附近測試有沒有磁力。",
+          "實驗結果：無論換哪一種金屬，電完後指南針一動也不動，完全不會產生持續的磁性。"
+        ],
+        quizLink: "對應測驗：第 1 題（單選題）"
+      },
+      {
+        time: "04:08 – 06:24",
+        badge: "階段二｜意外的重大轉折",
+        title: "指南針剛好放在電線旁！通電瞬間指針竟然轉動了",
+        color: "sky",
+        summary: "在經歷多年把金屬電來電去的失敗後，在一次實驗意外中，厄斯特把指南針就放在「準備要通電的金屬導線附近」，結果金屬一通電，一旁的指南針竟然就轉動了！",
+        details: [
+          "意外契機：指南針沒有等「電完」才拿過去，而是原本就擺在要通電的導線旁邊。",
+          "關鍵觀察：當電路「接通（通電）的當下」，導線旁的指南針發生了偏轉；斷電後又停下。",
+          "思維突破：厄斯特驚覺——原來不是通完電的金屬本身有磁性，他開始猜想：「能產生磁力的會不會其實是正在流動的電流？」"
+        ],
+        quizLink: "對應測驗：第 2 題（單選題）、第 5 題（填充題）"
+      },
+      {
+        time: "06:25 – 08:15",
+        badge: "階段三｜嚴謹的科學求證",
+        title: "連做六十幾次實驗！換位置、換成「木頭和玻璃」測試",
+        color: "emerald",
+        summary: "為了驗證「能產生磁力的是電流」這個猜想，厄斯特沒有馬上發表，而是又密集做了六十幾次的對照實驗，徹底釐清電與磁的關係。",
+        details: [
+          "改變指南針位置：把指南針放在通電導線周圍不同的位置（上方、下方、兩旁），發現磁場方向是繞著導線的。",
+          "改變材質（不導電對照組）：把金屬絲換成不導電的「木頭」和「玻璃」，發現當電流無法通過時，指南針就不會偏轉。",
+          "最終結論：實驗結果證實，能產生磁力的果真不是靜止的電或通完電的金屬，而是「電流」！"
+        ],
+        quizLink: "對應測驗：第 3 題（單選題）、第 4 題（填充題）"
+      },
+      {
+        time: "08:16 – 09:16",
+        badge: "階段四｜大電磁時代的起點",
+        title: "1820 年發表「電流磁效應」，找到人生與科學界的指南針",
+        color: "purple",
+        summary: "西元 1820 年，厄斯特正式發表「電流磁效應」（通電時電流產生磁，使電線一旁的指南針產生偏轉），打破當時主流科學家（如庫倫）認為電與磁毫無關聯的看法，帶領科學界航向「大電磁時代」！",
+        details: [
+          "科學史影響：啟發了法國科學家安培（安培右手定則）、法拉第（電磁感應）等後續重大突破。",
+          "生活應用連結：現代的電磁鐵、馬達、發電機、耳機與高鐵，全都奠基於厄斯特當年這顆轉動的指南針！"
+        ],
+        quizLink: "對應測驗：第 4 題、第 5 題（填充題）"
+      }
+    ];
+
+    const QUIZ_QUESTIONS = [
+      {
+        id: 1,
+        type: "mcq",
+        timeTag: "03:21 – 04:07",
+        badge: "第 1 題｜單選題（檢核：初期實驗盲點）",
+        question: "在影片 3 分 21 秒開始的實驗中，厄斯特一開始拿電池去電各種不同的金屬，甚至把金屬都電到「燒紅了」，為什麼還是測不出磁力？他最主要的實驗錯誤（盲點）在哪裡？",
+        options: [
+          "A. 他使用的伏打電池完全沒電了，所以根本沒有電力經過金屬",
+          "B. 他誤以為「通完電的電線（金屬）」本身就會有磁性，所以總是等「電完（斷電）後」才拿去靠近指南針測試",
+          "C. 實驗室裡的溫度太高，把指南針裡面的磁鐵燒壞了",
+          "D. 他沒有先用磁鐵在金屬線上摩擦，所以電線不會導電"
+        ],
+        correctIndex: 1,
+        explanation: "【解析（影片 03:21–04:08）】厄斯特起初誤以為閃電讓鐵製品變磁鐵是因為「電跑到金屬身上」，以為金屬通完電後就會持續保有磁性；所以他總是先把金屬電一電，等「電完（斷電）後」才拿到指南針附近測試，殊不知只有「正在通電（有電流通過）」的當下才會產生磁力！"
+      },
+      {
+        id: 2,
+        type: "mcq",
+        timeTag: "04:08 – 06:24",
+        badge: "第 2 題｜單選題（檢核：意外發現的瞬間）",
+        question: "在影片 4 分 08 秒的關鍵轉折中，厄斯特是在什麼樣的「意外巧合」下，第一次成功看見指南針轉動了？",
+        options: [
+          "A. 實驗室剛好被窗外的閃電擊中，桌上的金屬全部吸在一起",
+          "B. 他不小心把指南針掉進電池的藥水裡面，指針就自己轉起來了",
+          "C. 指南針剛好就放在「要通電的金屬電線旁邊」，結果電路一接通（通電時），一旁的指南針就轉動了",
+          "D. 他把金屬線折斷的瞬間噴出火花，把指南針震動到轉向"
+        ],
+        correctIndex: 2,
+        explanation: "【解析（影片 04:08）】在一次實驗意外中，厄斯特剛好把指南針放在準備要通電的金屬導線附近；結果當電路一接通（通電時），導線一旁的指南針竟然就跟著轉動（偏轉）了！"
+      },
+      {
+        id: 3,
+        type: "mcq",
+        timeTag: "06:25 – 08:15",
+        badge: "第 3 題｜單選題（檢核：六十幾次求證實驗細節）",
+        question: "厄斯特發現通電時指南針會轉動後，猜想「能產生磁力的會不會其實是電流」，於是又做了六十幾次實驗！請問他在實驗中除了把指南針放在不同位置外，還曾把金屬絲換成哪兩種「不導電的材質」來測試？",
+        options: [
+          "A. 塑膠和橡皮擦",
+          "B. 木頭和玻璃",
+          "C. 石頭和紙張",
+          "D. 羽毛和布料"
+        ],
+        correctIndex: 1,
+        explanation: "【解析（影片 06:25 後段）】為了確認是不是一定要有「電流」通過才會產生磁力，厄斯特做了六十幾次實驗，除了把指南針放在不同位置外，還把金屬絲換成不導電的「木頭」和「玻璃」測試，結果沒有電流通過時就不會產生磁力！"
+      },
+      {
+        id: 4,
+        type: "fill",
+        timeTag: "06:25 – 08:15",
+        badge: "第 4 題｜填充題（檢核：產生磁力的真正關鍵）",
+        question: "厄斯特經過六十幾次實驗後終於證實：通完電（斷電後）的金屬並不會保留磁力，真正能產生磁力的是電路接通時在導線中流動的「＿＿＿＿」！（請根據影片 06:25 動畫結論，自行輸入 2 個字的科學名詞）",
+        placeholder: "請在此輸入你的答案（2個字，不提供提示詞喔！）",
+        acceptedAnswers: ["電流", "電流通過"],
+        displayAnswer: "電流",
+        explanation: "【解析（影片 06:25）】動畫與實驗總結明確指出：能產生磁力的果真不是電跑到金屬身上，而是電路接通時流過導線的「電流」！因此這個現象被稱為「電流磁效應」。"
+      },
+      {
+        id: 5,
+        type: "fill",
+        timeTag: "04:08 – 09:16",
+        badge: "第 5 題｜填充題（檢核：關鍵觀測器材）",
+        question: "厄斯特在實驗中，是觀察到放在通電導線一旁的「＿＿＿＿」指針發生了偏轉，才意外發現看不見的磁力，並帶領科學界航向大電磁時代！（請自行輸入 3 個字的觀測器材名稱）",
+        placeholder: "請在此輸入你的答案（3個字，不提供提示詞喔！）",
+        acceptedAnswers: ["指南針", "指北針", "羅盤", "磁針"],
+        displayAnswer: "指南針（或指北針）",
+        explanation: "【解析（影片 04:08–09:16）】影片中厄斯特正是透過導線一旁的「指南針」（自然課本亦稱「指北針」）指針偏轉，看不見的磁力才被觀察到，也成為改變他人生與科學史的指南針！"
+      }
+    ];
+
+    // ==================== FONT SCALE SWITCHER ====================
+    function setFontScale(scale, mode) {
+      document.documentElement.style.setProperty('--font-scale', scale);
+      const modes = ['normal', 'large', 'xlarge'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`font-btn-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = "px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition";
+        } else {
+          btn.className = "px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition";
+        }
+      });
+    }
+
+    // ==================== MINI SIMULATOR ====================
+    function runSimulation(mode) {
+      const badge = document.getElementById('sim-badge');
+      const wire = document.getElementById('sim-wire');
+      const wireText = document.getElementById('sim-wire-text');
+      const currentFlow = document.getElementById('sim-current-flow');
+      const needle = document.getElementById('sim-needle');
+      const compassLabel = document.getElementById('sim-compass-label');
+      const explanation = document.getElementById('sim-explanation');
+
+      if (mode === 'error') {
+        badge.textContent = "03:21 厄斯特初期做法：電完斷電才測";
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        wire.className = "w-36 h-4 rounded-full bg-red-600/80 border border-red-400 shadow-[0_0_15px_rgba(239,68,68,0.7)] transition-all duration-300 flex items-center justify-center px-2";
+        wireText.textContent = "曾電到燒紅(已斷電)";
+        currentFlow.textContent = "❌ 測試時已斷電（無電流）";
+        currentFlow.className = "text-xs font-bold text-amber-400";
+        needle.style.transform = "rotate(0deg)";
+        compassLabel.textContent = "指南針：完全不偏轉 (0°)";
+        compassLabel.className = "text-xs font-bold text-amber-300 mt-1.5";
+        explanation.innerHTML = "⚠️ <strong class='text-amber-300'>初期盲點（03:21）：</strong>厄斯特以為「通完電的金屬線本身就會保有磁性」，所以把金屬電到燒紅後，<strong>等斷電才拿到指南針旁測試</strong>，結果沒有電流就沒有磁場，指針完全不動！";
+      } else {
+        badge.textContent = "04:08 意外發現：通電當下放旁邊";
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40";
+        wire.className = "w-36 h-4 rounded-full bg-sky-400 border border-sky-200 shadow-[0_0_18px_rgba(56,189,248,0.85)] transition-all duration-300 flex items-center justify-center px-2";
+        wireText.textContent = "⚡ 正在通電中";
+        currentFlow.textContent = "✅ 有電流正在流過導線！";
+        currentFlow.className = "text-xs font-bold text-sky-400";
+        needle.style.transform = "rotate(55deg)";
+        compassLabel.textContent = "指南針：立刻發生偏轉！";
+        compassLabel.className = "text-xs font-bold text-sky-300 mt-1.5";
+        explanation.innerHTML = "💡 <strong class='text-sky-300'>意外突破（04:08）：</strong>指南針剛好放在導線旁，<strong>電路接通（有電流通過）的瞬間</strong>，周圍產生磁場，指南針立刻轉動了！證實產生磁力的是<strong>「電流」</strong>！";
+      }
+    }
+
+    // ==================== RENDER TIMELINE ====================
+    function renderTimeline() {
+      const container = document.getElementById('timeline-container');
+      container.innerHTML = TIMELINE_DATA.map((item, idx) => {
+        const colorMap = {
+          amber: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+          sky: "border-sky-500/40 bg-sky-500/10 text-sky-300",
+          emerald: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+          purple: "border-purple-500/40 bg-purple-500/10 text-purple-300"
+        };
+        const badgeCls = colorMap[item.color] || colorMap.sky;
+        return `
+          <div class="bg-slate-900/85 rounded-xl p-5 border border-slate-700/80 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-md font-mono text-sm font-black bg-slate-800 text-white border border-slate-600">${item.time}</span>
+                <span class="px-3 py-1 rounded-md text-sm font-bold border ${badgeCls}">${item.badge}</span>
+              </div>
+              <span class="text-sm font-semibold text-slate-400">${item.quizLink}</span>
+            </div>
+            <h3 class="text-lg sm:text-xl font-bold text-white">${idx + 1}. ${item.title}</h3>
+            <p class="text-base text-slate-200 leading-relaxed">${item.summary}</p>
+            <ul class="space-y-2 pt-1">
+              ${item.details.map(d => `
+                <li class="text-sm sm:text-base text-slate-200 flex items-start gap-2">
+                  <span class="text-sky-400 font-bold mt-0.5">•</span>
+                  <span>${d}</span>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 紀錄設定 ====================
+    // 部署 Apps Script 網頁應用程式後，把結尾是 /exec 的網址貼在下面的引號裡
+    const GAS_URL = '';
+    const PAGE_KEY = 'oersted-story';
+    const MAX_TRIES = 3;   // 每題最多試 3 次，第 3 次還沒答對就公布答案
+    const PTS = 20;        // 第一次就答對才得 20 分
+
+    function setSync(ok) {
+      const m = document.getElementById('store-mode');
+      if (!m || !player || player.demo) return;
+      m.textContent = ok ? '紀錄已連線' : '紀錄沒送出，請告訴老師';
+      m.className = ok
+        ? 'text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+        : 'text-xs font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+    }
+
+    const Store = (() => {
+      const remote = !!GAS_URL && /(^|\.)github\.io$/.test(location.hostname);
+      const postOnce = (action, data) => fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action, data }) })
+        .then((r) => r.json()).then((j) => { if (!j || !j.ok) throw new Error('save failed'); return j.result; });
+      // 送出失敗時等 2 秒再送一次
+      const post = (action, data) => postOnce(action, data)
+        .catch(() => new Promise((res) => setTimeout(res, 2000)).then(() => postOnce(action, data)));
+      const LKEY = PAGE_KEY + '-local-records';
+      const lget = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch (e) { return []; } };
+      const lset = (v) => { try { localStorage.setItem(LKEY, JSON.stringify(v)); } catch (e) {} };
+      return {
+        mode: remote ? 'cloud' : 'local',
+        send(action, data) {
+          if (remote) return post(action, data).then(() => setSync(true)).catch(() => setSync(false));
+          const a = lget(); a.push({ action, data, t: new Date().toISOString() }); lset(a.slice(-500));
+          return Promise.resolve(true);
+        }
+      };
+    })();
+
+    // ==================== 報到（班級＋姓名） ====================
+    let player = null;
+
+    function updatePlayerChip() {
+      const chip = document.getElementById('player-chip');
+      chip.classList.toggle('hidden', !player);
+      if (!player) return;
+      const label = player.demo ? '老師示範模式' : `${player.cls} ${player.name}`;
+      document.getElementById('player-label').textContent = label;
+      document.getElementById('who-inline').textContent = label;
+      const m = document.getElementById('store-mode');
+      if (player.demo) {
+        m.textContent = '不記錄';
+        m.className = 'text-xs font-bold px-2 py-0.5 rounded-md bg-slate-700 text-slate-200 border border-slate-600';
+      } else if (Store.mode === 'cloud') {
+        m.textContent = '紀錄已連線';
+        m.className = 'text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        m.textContent = '預覽模式';
+        m.className = 'text-xs font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      }
+    }
+
+    function openLogin() {
+      document.getElementById('login-overlay').classList.remove('hidden');
+      setTimeout(() => document.getElementById('login-name').focus(), 50);
+    }
+
+    function setPlayer(p) {
+      player = p;
+      if (!p.demo) { try { localStorage.setItem(PAGE_KEY + '-player', JSON.stringify(p)); } catch (e) {} }
+      document.getElementById('login-overlay').classList.add('hidden');
+      loadState();
+      updatePlayerChip();
+      applyAccess();
+      document.getElementById('diagnostic-report').classList.add('hidden');
+      renderQuiz();
+      if (userState.finished) showReport(false);
+      record('報到', { detail: Store.mode === 'cloud' ? '' : '預覽模式' });
+    }
+
+    function initPlayer() {
+      const other = document.getElementById('cls-other-text');
+      document.querySelectorAll('input[name="cls"]').forEach((r) => r.addEventListener('change', () => {
+        other.classList.toggle('hidden', !document.getElementById('cls-other').checked);
+        if (!other.classList.contains('hidden')) other.focus();
+      }));
+      document.getElementById('login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const err = document.getElementById('login-err');
+        const pick = document.querySelector('input[name="cls"]:checked').value;
+        const cls = pick === '其他' ? other.value.trim() : pick;
+        const name = document.getElementById('login-name').value.trim().replace(/\s+/g, '');
+        if (!cls) { err.textContent = '請輸入你的班級。'; err.classList.remove('hidden'); return; }
+        if (!name) { err.textContent = '請輸入你的座號和姓名。'; err.classList.remove('hidden'); return; }
+        err.classList.add('hidden');
+        setPlayer({ cls: cls.slice(0, 10), name: name.slice(0, 12) });
+      });
+      document.getElementById('demo-btn').onclick = () => setPlayer({ cls: '示範', name: '老師', demo: true });
+      document.getElementById('switch-btn').onclick = openLogin;
+      try {
+        const saved = JSON.parse(localStorage.getItem(PAGE_KEY + '-player') || 'null');
+        if (saved && saved.cls && saved.name) { setPlayer(saved); return; }
+      } catch (e) {}
+      openLogin();
+    }
+
+    // ==================== 作答狀態（每人分開保存，重新整理也不會重來） ====================
+    let userState = null;
+
+    function freshState(run) {
+      const qs = {};
+      QUIZ_QUESTIONS.forEach((q) => { qs[q.id] = { tries: [], resolved: false, firstCorrect: false, draft: '' }; });
+      return { run: run || 1, startedAt: Date.now(), finished: false, qs };
+    }
+    function stateKey() { return player ? `${PAGE_KEY}-state-${player.cls}-${player.name}` : null; }
+    function loadState() {
+      userState = freshState(1);
+      if (!player || player.demo) return;
+      try {
+        const s = JSON.parse(localStorage.getItem(stateKey()) || 'null');
+        if (s && s.qs) userState = s;
+      } catch (e) {}
+    }
+    function saveState() {
+      if (!player || player.demo) return;
+      try { localStorage.setItem(stateKey(), JSON.stringify(userState)); } catch (e) {}
+    }
+
+    function record(activity, extra) {
+      if (!player || player.demo) return;
+      const data = Object.assign({ cls: player.cls, name: player.name, activity, run: userState ? userState.run : 1 }, extra || {});
+      Store.send('log', data);
+    }
+
+    function answerText(q, ans) {
+      return q.type === 'mcq' ? q.options[ans] : String(ans);
+    }
+    function isRight(q, ans) {
+      if (q.type === 'mcq') return ans === q.correctIndex;
+      const raw = String(ans || '').trim();
+      return raw.length > 0 && q.acceptedAnswers.some((a) => raw === a || raw.includes(a));
+    }
+
+    function attempt(qId, ans) {
+      if (!player) { openLogin(); return; }
+      const q = QUIZ_QUESTIONS.find((item) => item.id === qId);
+      const st = userState.qs[qId];
+      if (!q || st.resolved) return;
+      if (q.type === 'mcq' && st.tries.some((t) => t.answer === ans)) return;
+      const ok = isRight(q, ans);
+      st.tries.push({ answer: ans, correct: ok });
+      const n = st.tries.length;
+      if (ok) { st.resolved = true; st.firstCorrect = (n === 1); }
+      else if (n >= MAX_TRIES) { st.resolved = true; }
+      record('作答', {
+        q: qId,
+        answer: answerText(q, ans),
+        result: ok ? '答對' : '答錯',
+        attempt: n,
+        score: ok && n === 1 ? PTS : 0,
+        detail: ok ? (n === 1 ? '第一次就答對' : `第 ${n} 次才答對`) : (n >= MAX_TRIES ? '試了 3 次，已公布答案' : '')
+      });
+      saveState();
+      renderQuiz();
+      if (!userState.finished && QUIZ_QUESTIONS.every((x) => userState.qs[x.id].resolved)) finishQuiz();
+    }
+
+    function selectMcqOption(qId, optIdx) { attempt(qId, optIdx); }
+    function updateFillInput(qId, val) { userState.qs[qId].draft = val; }
+    function checkSingleQuestion(qId) {
+      const raw = (userState.qs[qId].draft || '').trim();
+      if (!raw) { showToast('請先在空格內輸入你的答案喔！'); return; }
+      attempt(qId, raw.slice(0, 30));
+    }
+
+    function scoreNow() {
+      let answered = 0, score = 0, first = 0;
+      QUIZ_QUESTIONS.forEach((q) => {
+        const st = userState.qs[q.id];
+        if (st.resolved) answered++;
+        if (st.firstCorrect) { score += PTS; first++; }
+      });
+      return { answered, score, first };
+    }
+
+    // ==================== 畫面 ====================
+    function renderQuiz() {
+      const container = document.getElementById('questions-container');
+      container.innerHTML = QUIZ_QUESTIONS.map((q) => {
+        const st = userState.qs[q.id];
+        const tries = st.tries.length;
+        const lastWrong = tries > 0 && !st.tries[tries - 1].correct;
+        const statusBorder = !st.resolved
+          ? (lastWrong ? 'border-amber-500/70' : 'border-slate-700/80')
+          : (st.tries[tries - 1].correct ? 'border-emerald-500/70 bg-emerald-950/20' : 'border-rose-500/70 bg-rose-950/20');
+
+        let interactionHTML = '';
+        if (q.type === 'mcq') {
+          const wrongPicked = st.tries.filter((t) => !t.correct).map((t) => t.answer);
+          interactionHTML = `
+            <div class="grid grid-cols-1 gap-3 pt-1">
+              ${q.options.map((opt, idx) => {
+                let btnStyle = 'bg-slate-900/90 border-slate-700 text-slate-100';
+                let iconHTML = `<span class="w-6 h-6 rounded-full border border-slate-500 flex items-center justify-center text-sm font-bold shrink-0">${idx + 1}</span>`;
+                let disabled = st.resolved;
+                if (wrongPicked.includes(idx)) {
+                  btnStyle = 'bg-rose-500/15 border-rose-400/70 text-rose-200';
+                  iconHTML = '<span class="w-6 h-6 rounded-full bg-rose-400 text-slate-950 flex items-center justify-center text-sm font-black shrink-0">✕</span>';
+                  disabled = true;
+                }
+                if (st.resolved && idx === q.correctIndex) {
+                  btnStyle = 'bg-emerald-500/20 border-emerald-400 text-emerald-200 font-bold';
+                  iconHTML = '<span class="w-6 h-6 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center text-sm font-black shrink-0">✓</span>';
+                }
+                return `
+                  <button type="button" ${disabled ? 'disabled' : ''} onclick="selectMcqOption(${q.id}, ${idx})"
+                    class="option-btn w-full text-left p-4 rounded-xl border ${btnStyle} flex items-center gap-3.5 text-base leading-relaxed ${disabled ? 'cursor-default' : ''}">
+                    ${iconHTML}<span>${opt}</span>
+                  </button>`;
+              }).join('')}
+            </div>`;
+        } else {
+          const val = st.resolved ? String(st.tries[tries - 1].answer) : (st.draft || '');
+          interactionHTML = `
+            <div class="space-y-3 pt-1">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <input type="text" id="fill-input-${q.id}" value="${val.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"
+                  ${st.resolved ? 'disabled' : ''} maxlength="30"
+                  oninput="updateFillInput(${q.id}, this.value)" onkeydown="if(event.key==='Enter') checkSingleQuestion(${q.id})"
+                  placeholder="${q.placeholder}"
+                  class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-base text-white placeholder-slate-400 focus:outline-none focus:border-amber-400 disabled:opacity-80">
+                <button type="button" ${st.resolved ? 'disabled' : ''} onclick="checkSingleQuestion(${q.id})"
+                  class="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-base transition shrink-0 disabled:opacity-40">
+                  送出此題答案
+                </button>
+              </div>
+              ${st.tries.filter((t) => !t.correct).length ? `<p class="text-sm text-slate-400">我寫過的答案：${st.tries.filter((t) => !t.correct).map((t) => String(t.answer).replace(/</g, '&lt;')).join('、')}</p>` : ''}
+            </div>`;
+        }
+
+        let feedbackHTML = '';
+        if (st.resolved) {
+          const ok = st.tries[tries - 1].correct;
+          const head = ok
+            ? (st.firstCorrect ? `✅ 第一次就答對！（+${PTS} 分）` : `✅ 答對了！（第 ${tries} 次才答對，這題不加分）`)
+            : `❌ 已經試了 ${MAX_TRIES} 次，正確答案是：【${q.type === 'mcq' ? q.options[q.correctIndex] : q.displayAnswer}】`;
+          feedbackHTML = `
+            <div class="mt-3.5 p-4 rounded-xl border ${ok ? 'bg-emerald-950/50 border-emerald-500/50 text-emerald-200' : 'bg-rose-950/50 border-rose-500/50 text-rose-200'} text-base space-y-1.5">
+              <div class="font-bold">${head}</div>
+              <p class="text-slate-100 leading-relaxed">${q.explanation}</p>
+            </div>`;
+        } else if (lastWrong) {
+          feedbackHTML = `
+            <div class="mt-3.5 p-4 rounded-xl border bg-amber-950/40 border-amber-500/50 text-amber-200 text-base">
+              <div class="font-bold">🤔 再想一想！回到影片 ${q.timeTag} 找線索，再試一次（還可以試 ${MAX_TRIES - tries} 次）。</div>
+            </div>`;
+        }
+
+        return `
+          <div class="glass-card rounded-2xl p-5 sm:p-6 border-2 ${statusBorder} space-y-4 transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-3 py-1 rounded-lg text-sm font-bold ${q.type === 'mcq' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}">${q.badge}</span>
+              <span class="text-sm font-mono font-semibold text-slate-300 bg-slate-900/90 px-3 py-1 rounded-md border border-slate-800">🎬 影片線索區段：${q.timeTag}</span>
+            </div>
+            <h3 class="text-lg sm:text-xl font-bold text-white leading-relaxed">${q.question}</h3>
+            ${interactionHTML}
+            ${feedbackHTML}
+          </div>`;
+      }).join('');
+
+      const { answered, score } = scoreNow();
+      document.getElementById('answered-count').textContent = answered;
+      document.getElementById('current-score').textContent = score;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function finishQuiz() {
+      const { score, first } = scoreNow();
+      userState.finished = true;
+      saveState();
+      const tries = QUIZ_QUESTIONS.map((q) => `第${q.id}題 ${userState.qs[q.id].tries.length} 次`).join('、');
+      const wrong = QUIZ_QUESTIONS.filter((q) => !userState.qs[q.id].firstCorrect).map((q) => q.id).join(',');
+      const secs = Math.round((Date.now() - (userState.startedAt || Date.now())) / 1000);
+      if (player && !player.demo) {
+        Store.send('finish', { cls: player.cls, name: player.name, score, first, wrong, tries, secs, run: userState.run });
+      }
+      applyAccess();
+      showReport(true);
+    }
+
+    function viewReport() {
+      const left = QUIZ_QUESTIONS.filter((q) => !userState.qs[q.id].resolved).length;
+      if (left) { showToast(`還有 ${left} 題還沒完成喔！`); return; }
+      showReport(false);
+    }
+
+    function showReport(celebrate) {
+      const { score, first } = scoreNow();
+      const reportBox = document.getElementById('diagnostic-report');
+      reportBox.classList.remove('hidden');
+      document.getElementById('report-badge-icon').textContent = score;
+      const label = player ? (player.demo ? '老師示範' : `${player.cls}｜${player.name}`) : '';
+      document.getElementById('report-student-tag').textContent = `${label} 的觀影檢測報告（第 ${userState.run} 次作答）`;
+      const heading = document.getElementById('report-heading');
+      if (score === 100) {
+        heading.textContent = '🎉 滿分（100 分）！5 題都是第一次就答對！';
+        if (celebrate && window.confetti) confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+      } else if (score >= 60) {
+        heading.textContent = `👍 ${score} 分！第一次就答對 ${first} 題，看看哪一題的細節還可以更精準！`;
+      } else {
+        heading.textContent = `💪 ${score} 分！建議打開「影片解析」或重看 03:21~09:16 再複習一次！`;
+      }
+      const itemsHTML = QUIZ_QUESTIONS.map((q) => {
+        const st = userState.qs[q.id];
+        const n = st.tries.length;
+        const ok = st.tries[n - 1].correct;
+        const msg = st.firstCorrect ? '第一次就答對！'
+          : ok ? `第 ${n} 次才答對。`
+          : `試了 ${MAX_TRIES} 次，正確答案是「${q.type === 'mcq' ? q.options[q.correctIndex] : q.displayAnswer}」。`;
+        return `<div class="flex items-start gap-2"><span>${st.firstCorrect ? '🟢' : ok ? '🟡' : '🔴'}</span><span><strong>第 ${q.id} 題（${q.timeTag}）：</strong>${msg}</span></div>`;
+      }).join('');
+      document.getElementById('report-body').innerHTML = `
+        <div class="grid grid-cols-1 gap-2 bg-slate-900/90 p-4 rounded-xl border border-slate-700">${itemsHTML}</div>
+        <p class="text-base font-bold text-amber-300 pt-1">📝 請把分數「${score} 分」寫在學習單【課前自學】的「線上檢測」欄位。</p>
+        <p class="text-sm sm:text-base text-sky-300">📌 <strong>課堂銜接提醒：</strong>既然我們從故事知道「只有正在通電（有電流）時，電線周圍才會產生磁場」，接下來在自然課【活動 2-1】動手做實驗時，記得觀察把通電直電線放在指北針「上方 vs. 下方」以及「改變電流方向」時，指針偏轉方向會有什麼變化！</p>`;
+      reportBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function resetQuiz() {
+      if (!userState.finished && !(player && player.demo)) { showToast('先完成這一次的 5 題，才能重新作答喔！'); return; }
+      const run = (userState.run || 1) + 1;
+      record('重新作答', { detail: `第 ${run} 次作答開始` });
+      userState = freshState(run);
+      saveState();
+      document.getElementById('diagnostic-report').classList.add('hidden');
+      applyAccess();
+      renderQuiz();
+      showToast('已重新開始，這次的作答也會記錄下來！');
+    }
+
+    // ==================== 分頁（解析在完成後開放；教師頁只在示範模式） ====================
+    function analysisOpen() { return !!(player && (player.demo || userState.finished || userState.run > 1)); }
+    function applyAccess() {
+      const t = document.getElementById('nav-teacher');
+      t.classList.toggle('hidden', !(player && player.demo));
+      const a = document.getElementById('nav-analysis');
+      a.classList.toggle('opacity-50', !analysisOpen());
+      a.title = analysisOpen() ? '' : '完成 5 題檢測後開放';
+      if (!(player && player.demo) && !document.getElementById('view-teacher').classList.contains('hidden')) switchTab('quiz');
+    }
+    function switchTab(tab) {
+      if (tab === 'teacher' && !(player && player.demo)) return;
+      if (tab === 'analysis' && !analysisOpen()) { showToast('完成 5 題檢測後，就可以打開影片重點時間軸複習！'); return; }
+      ['quiz', 'analysis', 'teacher'].forEach((v) => {
+        const el = document.getElementById(`view-${v}`);
+        const btn = document.getElementById(`nav-${v}`);
+        const keepHidden = v === 'teacher' && !(player && player.demo);
+        if (v === tab) {
+          el.classList.remove('hidden');
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1.5 transition-all bg-sky-500 text-slate-950 shadow';
+        } else {
+          el.classList.add('hidden');
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white' + (keepHidden ? ' hidden' : '');
+        }
+      });
+      const a = document.getElementById('nav-analysis');
+      a.classList.toggle('opacity-50', !analysisOpen());
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function copyStudentResult() {
+      const { score } = scoreNow();
+      const label = player ? `班級：${player.cls} ｜ 姓名：${player.name}` : '';
+      const lines = [
+        '【LIS科學史：厄斯特（奧斯特）與電流磁效應 (03:21~片尾) 觀影檢測】',
+        `${label} ｜ 總分：${score} / 100 分（第 ${userState.run} 次作答）`,
+        ...QUIZ_QUESTIONS.map((q) => {
+          const st = userState.qs[q.id]; const n = st.tries.length;
+          return `第${q.id}題 (${q.timeTag})：${st.firstCorrect ? '✅ 第一次就答對' : (n && st.tries[n - 1].correct ? `🟡 第 ${n} 次答對` : '❌ 答錯')}`;
+        })
+      ];
+      copyTextToClipboard(lines.join('\n'), '已複製你的作答成績紀錄！');
+    }
+
+    // ==================== CLIPBOARD HELPERS ====================
+    function copyTextToClipboard(text, msg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(msg);
+      } catch (e) {
+        showToast("複製失敗，請手動選取複製");
+      }
+    }
+
+    function copyTeacherQuestionBank() {
+      const lines = [
+        "【國小自然六年級・電磁作用】課前觀影檢核題庫（3題選擇＋2題填充）",
+        "影片：《跟著磁力走，尋找人生的指南針！【LIS科學史】（電流磁效應）》https://youtu.be/pw8L33IQAYk?t=201 （從 03:21 觀看至結束）",
+        "",
+        ...QUIZ_QUESTIONS.map(q => {
+          if (q.type === 'mcq') {
+            return `${q.badge} [${q.timeTag}]\n題目：${q.question}\n${q.options.join('\n')}\n正確答案：${q.options[q.correctIndex]}\n${q.explanation}\n`;
+          } else {
+            return `${q.badge} [${q.timeTag}]\n題目：${q.question}\n標準答案：${q.displayAnswer}\n${q.explanation}\n`;
+          }
+        })
+      ];
+      copyTextToClipboard(lines.join('\n'), "已複製 5 題完整題庫與詳解，可直接貼至 HiTeach 或表單！");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2600);
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderTimeline();
+      userState = freshState(1);
+      renderQuiz();
+      initPlayer();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
