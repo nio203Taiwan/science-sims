@@ -10,6 +10,7 @@
 | 看不見的隱形軌道：法拉第與磁力線的祕密（電磁作用 互動翻頁繪本） | https://nio203taiwan.github.io/science-sims/faraday-story/ |
 | 直流慣性馬達（電磁作用 延伸實作） | https://nio203taiwan.github.io/science-sims/inertia-motor/ |
 | 仿生偵探與翻牌挑戰（動物大解密 3-2） | https://nio203taiwan.github.io/science-sims/biomimicry/ |
+| 動物二分法闖關實驗室（動物大解密 二分法複習版） | https://nio203taiwan.github.io/science-sims/dichotomy-quest/ |
 
 每份教材是一個資料夾，裡面的 `index.html` 就是完整教材（需連網載入 three.js）。
 
@@ -18,3 +19,5 @@
 電生磁闖關實驗室的紀錄寫入另一份 Google 試算表，後端程式在 `oersted-quest/apps-script/Code.gs`；部署後把網頁應用程式網址填進 `oersted-quest/index.html` 的 `GAS_URL`。
 
 奧斯特影片觀看檢測的作答歷程寫入另一份 Google 試算表，後端程式在 `oersted-story/apps-script/Code.gs`；部署後把網頁應用程式網址填進 `oersted-story/index.html` 的 `GAS_URL`。還沒填網址時，網頁是「預覽模式」，紀錄只存在學生自己的裝置。
+
+動物二分法闖關實驗室的紀錄寫入另一份 Google 試算表，後端程式在 `dichotomy-quest/apps-script/Code.gs`；部署後把網頁應用程式網址填進 `dichotomy-quest/index.html` 的 `GAS_URL`。還沒填網址時是「預覽模式」，紀錄只存在學生自己的裝置。

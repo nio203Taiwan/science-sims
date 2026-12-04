@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>動物二分法闖關實驗室｜動物大解密</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  /* 版面：延續原教材的自然綠實驗室風格，單一明亮主題，適合教室投影與平板 */
+  :root { color-scheme: light; }
+  body {
+    font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    background-color: #f0fdf4; color: #1e293b;
+    background-image: linear-gradient(rgba(16,185,129,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,.06) 1px, transparent 1px);
+    background-size: 28px 28px; overflow-x: hidden;
+  }
+  .gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  h1, h2, h3 { text-wrap: balance; }
+  [hidden] { display: none !important; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+
+  @keyframes popIn { 0% { transform: scale(.94); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .animate-pop { animation: popIn .28s cubic-bezier(.175,.885,.32,1.275) both; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .shake { animation: shake .35s ease-in-out; }
+  @keyframes nudge { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  .nudge { animation: nudge 1.2s ease-in-out infinite; }
+
+  /* 樹狀圖 */
+  .tree-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+  .tnode { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .tbox { width: 100%; max-width: 280px; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .tbox-head { color: #fff; font-weight: 900; font-size: 12px; text-align: center; padding: 4px 6px; }
+  .tbox-body { border: 2px solid; border-top: 0; border-radius: 0 0 12px 12px; padding: 6px 6px; text-align: center; font-weight: 700; font-size: 13px; line-height: 1.5; }
+  .tbox.root .tbox-body { border-top: 2px solid; border-radius: 12px; font-size: 14px; padding: 8px 10px; }
+  .tline { width: 2px; height: 12px; background: #94a3b8; }
+  .tfork { position: relative; height: 12px; border-top: 2px solid #94a3b8; border-left: 2px solid #94a3b8; border-right: 2px solid #94a3b8; border-radius: 8px 8px 0 0; }
+  .tkids { display: flex; gap: 10px; width: 100%; align-items: flex-start; }
+  .leaf-ok { color: #047857; }
+
+  .cls-pill { display:flex; align-items:center; justify-content:center; padding:.7rem .5rem; border-radius:1rem; border:2px solid #cbd5e1; font-weight:900; cursor:pointer; background:#f8fafc; color:#064e3b; }
+  input:checked + .cls-pill { background:#059669; border-color:#059669; color:#fff; }
+  input:focus-visible + .cls-pill { outline:3px solid #f59e0b; outline-offset:2px; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+  .tab-scroll { scrollbar-width: thin; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @media print { .no-print { display: none !important; } body { background: #fff !important; } }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<!-- ===== 報到 ===== -->
+<div id="login-overlay" class="fixed inset-0 z-50 bg-emerald-950/85 backdrop-blur flex items-center justify-center gutter py-6 overflow-y-auto" hidden>
+  <form id="login-form" class="bg-white rounded-3xl p-6 sm:p-8 w-full max-w-md space-y-5 shadow-2xl" novalidate>
+    <div class="text-center space-y-1">
+      <div class="text-5xl" aria-hidden="true">🔬</div>
+      <h2 class="text-2xl font-black text-slate-900">分類偵探報到處</h2>
+      <p class="text-sm text-slate-500">輸入班級和姓名，開始你的二分法破關複習！四關全過就能登上過關榜。</p>
+    </div>
+    <fieldset class="space-y-2">
+      <legend class="text-sm font-black text-slate-800 mb-2">① 你的班級</legend>
+      <div class="grid grid-cols-3 gap-2">
+        <label><input type="radio" name="login-cls" id="cls-601" value="601" class="sr-only" checked><span class="cls-pill">601</span></label>
+        <label><input type="radio" name="login-cls" id="cls-602" value="602" class="sr-only"><span class="cls-pill">602</span></label>
+        <label><input type="radio" name="login-cls" id="cls-other" value="其他" class="sr-only"><span class="cls-pill">其他</span></label>
+      </div>
+      <input id="login-cls-other" maxlength="10" placeholder="請輸入班級，例如 603" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-base" hidden>
+    </fieldset>
+    <div class="space-y-2">
+      <label for="login-name" class="block text-sm font-black text-slate-800">② 你的姓名</label>
+      <input id="login-name" maxlength="12" autocomplete="off" placeholder="例如：王小明" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 bg-slate-50 text-base">
+    </div>
+    <p id="login-error" class="text-sm font-bold text-rose-600" role="alert" hidden></p>
+    <button type="submit" class="w-full px-4 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-black shadow transition">開始破關 →</button>
+    <button type="button" onclick="demoLogin()" class="w-full text-xs text-slate-500 underline">老師示範模式（不記錄成績）</button>
+  </form>
+</div>
+
+<!-- ===== 頂部導覽 ===== -->
+<header class="no-print bg-emerald-600 text-white shadow-md md:sticky top-0 z-40">
+  <div class="gutter max-w-6xl mx-auto py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div class="flex items-center gap-2 min-w-[15rem] flex-1">
+      <span class="text-2xl" aria-hidden="true">🔬</span>
+      <div class="min-w-0">
+        <h1 class="text-lg sm:text-xl font-black tracking-wide">動物二分法闖關實驗室</h1>
+        <p class="text-xs text-emerald-100">康軒 6上・單元3 動物大解密｜課後複習＋自我挑戰</p>
+      </div>
+    </div>
+    <div id="player-chip" class="flex items-center gap-2 text-sm shrink-0 whitespace-nowrap" hidden>
+      <span class="px-3 py-1.5 rounded-full bg-amber-300 text-amber-950 font-black">🕵️ <span id="player-label"></span></span>
+      <span id="store-mode" class="text-[11px] text-emerald-100"></span>
+      <button onclick="openLogin()" class="text-xs font-bold text-white underline">換人</button>
+    </div>
+    <nav aria-label="闖關流程" class="tab-scroll w-full flex items-center gap-1.5 overflow-x-auto pb-1">
+      <button id="tab-l1" onclick="switchStage('l1')" class="stage-btn">第1關 發現秘密</button>
+      <button id="tab-l2" onclick="switchStage('l2')" class="stage-btn">第2關 幫小妍接力</button>
+      <button id="tab-l3" onclick="switchStage('l3')" class="stage-btn">第3關 習作大挑戰</button>
+      <button id="tab-l4" onclick="switchStage('l4')" class="stage-btn">第4關 偵探除錯營</button>
+      <span class="w-px h-7 bg-emerald-400 shrink-0" aria-hidden="true"></span>
+      <button id="tab-master" onclick="switchStage('master')" class="stage-btn">🌟 分類大師挑戰</button>
+      <button id="tab-review" onclick="switchStage('review')" class="stage-btn">📘 複習筆記＆錯題本</button>
+      <button id="tab-board" onclick="switchStage('board')" class="stage-btn">🏆 我的破關＆過關榜</button>
+    </nav>
+  </div>
+</header>
+
+<div id="toast-banner" class="no-print hidden gutter max-w-4xl w-full mx-auto pt-3">
+  <div id="toast-inner" role="status" class="rounded-2xl px-4 py-3 text-sm font-semibold shadow-sm border flex items-center justify-between gap-3">
+    <span id="toast-message"></span>
+    <button onclick="hideToast()" class="text-xs underline opacity-75 hover:opacity-100 shrink-0">關閉</button>
+  </div>
+</div>
+
+<main class="gutter flex-grow max-w-6xl w-full mx-auto py-6">
+
+  <!-- ===== 第1關：發現秘密 ===== -->
+  <section id="stage-l1" class="stage space-y-6 animate-pop">
+    <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-emerald-100 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-black">第 1 關・觀察與發現</span>
+            <span class="text-xs text-slate-500">過關：展開整棵樹＋答對 3 題法則檢核</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">「小廷這一組」是怎麼把 6 種動物分開的？</h2>
+          <p class="text-sm text-slate-600 mt-1">點樹狀圖裡黃色的「繼續分」按鈕，一步步看動物怎麼被分開，找出二分法的規律。</p>
+        </div>
+        <button onclick="resetL1()" class="text-xs font-bold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">🔄 再玩一次</button>
+      </div>
+      <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-3 sm:p-5 tree-scroll"><div id="l1-tree"></div></div>
+      <p id="l1-tree-status" class="text-sm font-bold text-teal-800"></p>
+
+      <div class="bg-amber-50 border-l-4 border-amber-400 p-4 rounded-r-xl">
+        <h3 class="font-black text-amber-900 mb-2">💡 科學家筆記：二分法的三大黃金法則</h3>
+        <ul class="text-sm text-amber-900 space-y-1.5 list-disc list-inside">
+          <li><strong>法則 1（一分為二）：</strong>每次只用<strong>一個標準</strong>，分成「有 / 沒有」或「是 / 不是」兩組。</li>
+          <li><strong>法則 2（特徵具體）：</strong>用身體構造或特徵（有翅膀、有鱗片），不用主觀感覺（可愛、可怕）。</li>
+          <li><strong>法則 3（分到獨立）：</strong>只要一組還有 <strong>2 種以上</strong>動物，就繼續往下分，直到每一格只剩 <strong>1 種</strong>。</li>
+        </ul>
+      </div>
+
+      <div id="l1-checks-wrap" class="rounded-2xl bg-slate-900 text-white p-4 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 class="font-black text-lg">法則檢核 3 題</h3>
+          <span class="text-xs text-amber-300 font-bold">第一次就答對才得 10 分，答錯可以再選</span>
+        </div>
+        <div id="l1-checks" class="space-y-5"></div>
+      </div>
+      <div class="flex justify-end"><button onclick="switchStage('l2')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow">前往第 2 關：幫小妍接力 ➡️</button></div>
+    </div>
+  </section>
+
+  <!-- ===== 第2關：幫小妍接力 ===== -->
+  <section id="stage-l2" class="stage hidden space-y-6 animate-pop">
+    <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-orange-100 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="bg-orange-100 text-orange-800 px-2.5 py-0.5 rounded-full text-xs font-black">第 2 關・鷹架練習</span>
+            <span class="text-xs text-slate-500">過關：把所有動物分到每格只剩 1 種</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">幫「小妍這一組」繼續分下去！</h2>
+          <p class="text-sm text-slate-600 mt-1">小妍先用<strong>「有翅膀 / 沒有翅膀」</strong>分成兩組。每一格還沒分完的地方，選一個能把動物分成兩群的標準。第一次就選對，每格 +10 分。</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-1.5 text-right"><div class="text-[11px] font-bold text-orange-800">本次得分</div><div id="l2-score" class="text-lg font-black text-orange-950">0 / 40</div></div>
+          <button onclick="resetL2()" class="text-xs font-bold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">🔄 重來</button>
+        </div>
+      </div>
+      <div class="rounded-xl bg-orange-50/70 border border-orange-200 p-3 sm:p-5 tree-scroll"><div id="l2-tree"></div></div>
+      <div id="l2-done" class="hidden rounded-xl bg-blue-50 border-l-4 border-blue-400 p-4 text-sm text-blue-900 animate-pop"></div>
+      <div class="flex justify-end"><button onclick="switchStage('l3')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow">前往第 3 關：習作大挑戰 ➡️</button></div>
+    </div>
+  </section>
+
+  <!-- ===== 第3關：習作大挑戰 ===== -->
+  <section id="stage-l3" class="stage hidden space-y-6 animate-pop">
+    <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-purple-100 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="bg-purple-100 text-purple-800 px-2.5 py-0.5 rounded-full text-xs font-black">第 3 關・習作實戰（第 38-39 頁）</span>
+            <span class="text-xs text-slate-500">過關：完成整棵分類樹</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">習作實戰模擬器</h2>
+          <p class="text-sm text-slate-600 mt-1">先看 6 張特徵提示卡，再替每一格選分類標準。習作已經先用「是胎生 / 不是胎生」分好第一層。第一次就選對，每格 +10 分。</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="rounded-xl bg-purple-50 border border-purple-200 px-3 py-1.5 text-right"><div class="text-[11px] font-bold text-purple-800">本次得分</div><div id="l3-score" class="text-lg font-black text-purple-950">0 / 40</div></div>
+          <button onclick="resetL3()" class="text-xs font-bold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">🔄 全部重設</button>
+        </div>
+      </div>
+      <div id="l3-cards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+      <div class="rounded-2xl bg-stone-50 border-2 border-stone-200 p-3 sm:p-5 tree-scroll"><div id="l3-tree"></div></div>
+      <div id="l3-done" class="hidden rounded-2xl bg-emerald-50 border-2 border-emerald-500 p-4 sm:p-5 space-y-3 animate-pop"></div>
+      <div class="flex justify-end"><button onclick="switchStage('l4')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow">前往第 4 關：偵探除錯營 ➡️</button></div>
+    </div>
+  </section>
+
+  <!-- ===== 第4關：偵探除錯營 ===== -->
+  <section id="stage-l4" class="stage hidden space-y-6 animate-pop">
+    <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-rose-100 space-y-5 max-w-4xl mx-auto">
+      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-full text-xs font-black">第 4 關・迷思診斷 10 案</span>
+            <span class="text-xs text-slate-500">過關：第一次就答對 8 題以上</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">分類偵探社：找出同學分類的錯誤！</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right"><div class="text-[11px] font-bold text-slate-500">第一次答對</div><div id="l4-score" class="text-xl font-black text-emerald-700">0 / 10</div></div>
+          <button onclick="startL4()" class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">重新開始</button>
+        </div>
+      </div>
+      <div class="flex gap-1.5" id="l4-dots" aria-hidden="true"></div>
+      <div id="l4-body" class="space-y-4"></div>
+    </div>
+  </section>
+
+  <!-- ===== 分類大師挑戰 ===== -->
+  <section id="stage-master" class="stage hidden space-y-6 animate-pop">
+    <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-sky-100 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <span class="bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full text-xs font-black">自我挑戰・每局動物都不一樣</span>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">🌟 分類大師挑戰</h2>
+          <p class="text-sm text-slate-600 mt-1">從 19 種動物中隨機抽題，可以一直重玩。挑戰你的二分法功力！</p>
+        </div>
+        <div id="master-best" class="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-900 font-bold"></div>
+      </div>
+      <div class="flex gap-2 flex-wrap" role="tablist">
+        <button id="mtab-build" onclick="switchMaster('build')" class="mtab px-4 py-2 rounded-xl text-sm font-black">🌳 挑戰 A：自己分到底</button>
+        <button id="mtab-key" onclick="switchMaster('key')" class="mtab px-4 py-2 rounded-xl text-sm font-black">🧭 挑戰 B：檢索表追蹤</button>
+      </div>
+
+      <!-- 挑戰 A -->
+      <div id="master-build" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sky-50 border border-sky-200 p-3">
+          <p class="text-sm text-sky-950"><strong>規則：</strong>每一格選一個標準，分到每格只剩 1 種。<strong>零失誤 ★★★、失誤 1～2 次 ★★、3 次以上 ★</strong>。選項裡藏著「分不開」和「不科學」的陷阱！</p>
+          <div class="flex items-center gap-2">
+            <label for="master-n" class="text-xs font-bold text-sky-900">動物數</label>
+            <select id="master-n" class="px-2.5 py-2 rounded-lg border border-sky-300 bg-white text-sm font-bold">
+              <option value="5">5 種（入門）</option>
+              <option value="6" selected>6 種（標準）</option>
+              <option value="7">7 種（大師）</option>
+            </select>
+            <button onclick="newMasterRound()" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-black">新的一局</button>
+          </div>
+        </div>
+        <div id="master-cards" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
+        <div class="flex items-center gap-4 text-sm font-bold text-slate-700"><span>已完成分類：<span id="master-prog">0</span></span><span>失誤：<span id="master-miss" class="text-rose-600">0</span></span></div>
+        <div class="rounded-2xl bg-sky-50/60 border-2 border-sky-200 p-3 sm:p-5 tree-scroll"><div id="master-tree"></div></div>
+        <div id="master-done" class="hidden rounded-2xl bg-gradient-to-br from-sky-700 to-emerald-700 text-white p-5 sm:p-6 text-center space-y-2 animate-pop"></div>
+      </div>
+
+      <!-- 挑戰 B -->
+      <div id="master-key" class="space-y-4" hidden>
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-indigo-50 border border-indigo-200 p-3">
+          <p class="text-sm text-indigo-950"><strong>規則：</strong>電腦隨機做好一張檢索表。照著題目的「路線」往下走，找出是哪一種動物。一局 5 題。</p>
+          <button onclick="newKeyRound()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black">換一張檢索表</button>
+        </div>
+        <div class="rounded-2xl bg-indigo-50/50 border-2 border-indigo-200 p-3 sm:p-5 tree-scroll"><div id="key-tree"></div></div>
+        <div id="key-q" class="rounded-2xl border-2 border-indigo-300 bg-white p-4 sm:p-5 space-y-3"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 複習筆記＆錯題本 ===== -->
+  <section id="stage-review" class="stage hidden space-y-6 animate-pop">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-emerald-100 space-y-4 min-w-0">
+        <span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-black">重點整理</span>
+        <h2 class="text-xl sm:text-2xl font-black text-slate-900">📘 二分法複習筆記</h2>
+        <div class="space-y-3 text-sm leading-relaxed">
+          <details class="rounded-xl border border-slate-200 p-3" open><summary class="font-black text-emerald-800 cursor-pointer">🎯 目的：為什麼要用二分法？</summary>
+            <p class="mt-2 text-slate-700">動物種類很多，用二分法可以<strong>一步一步、有條理地</strong>把動物分開，找出每種動物和別人不一樣的特徵，方便辨認和查找。</p></details>
+          <details class="rounded-xl border border-slate-200 p-3" open><summary class="font-black text-emerald-800 cursor-pointer">📏 規則：三大黃金法則</summary>
+            <ol class="mt-2 text-slate-700 list-decimal list-inside space-y-1">
+              <li>每次只用<strong>一個標準</strong>，寫成成對的「有 / 沒有」「是 / 不是」。</li>
+              <li>用<strong>看得到、查得到的特徵</strong>，不用可愛、好看、大小這種感覺或比較。</li>
+              <li>一格還有 2 種以上，就<strong>繼續分</strong>，直到每格只剩 1 種。</li>
+            </ol></details>
+          <details class="rounded-xl border border-slate-200 p-3" open><summary class="font-black text-emerald-800 cursor-pointer">👍 優點</summary>
+            <ul class="mt-2 text-slate-700 list-disc list-inside space-y-1">
+              <li>每一步只要判斷「是或不是」，簡單又清楚。</li>
+              <li>步驟寫下來，別人照著做也會得到一樣的結果。</li>
+              <li>做成<strong>檢索表</strong>後，可以用來查出不認識的動物是什麼。</li>
+              <li>分類標準可以不同，但只要守規則，都能把動物分開（條條大路通羅馬）。</li>
+            </ul></details>
+          <details class="rounded-xl border border-slate-200 p-3"><summary class="font-black text-emerald-800 cursor-pointer">🌍 適用範圍</summary>
+            <p class="mt-2 text-slate-700">不只動物！植物、岩石、文具、垃圾分類都能用二分法。條件是：每一個分類標準都要能清楚回答「是」或「不是」。</p></details>
+          <details class="rounded-xl border border-slate-200 p-3"><summary class="font-black text-emerald-800 cursor-pointer">🧰 課本常用的分類特徵</summary>
+            <ul class="mt-2 text-slate-700 list-disc list-inside space-y-1">
+              <li>繁殖方式：是胎生 / 不是胎生（卵生）</li>
+              <li>體溫：是恆溫動物 / 不是恆溫動物（變溫）</li>
+              <li>身體構造：有沒有翅膀、羽毛、鱗片、鰭、蹼、角、脊椎；腳有幾隻</li>
+              <li>食性有三種（肉食、草食、雜食），用二分法時要改成「是肉食性 / 不是肉食性」</li>
+            </ul></details>
+        </div>
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-2">
+          <h3 class="font-black text-amber-900">✅ 我會了嗎？（自我檢核，勾選後會記在這台裝置）</h3>
+          <div id="cando" class="space-y-1.5 text-sm"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-rose-100 space-y-4 min-w-0">
+        <span class="bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-full text-xs font-black">個人化複習</span>
+        <h2 class="text-xl sm:text-2xl font-black text-slate-900">📕 我的錯題本</h2>
+        <p class="text-sm text-slate-600">第 1 關和第 4 關「第一次答錯」的題目會自動收進來。重新練習答對，就會從錯題本畢業（不影響已經得到的分數）。</p>
+        <div id="wrong-list" class="space-y-4"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 破關＆過關榜 ===== -->
+  <section id="stage-board" class="stage hidden space-y-6 animate-pop">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4 min-w-0">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">個人破關</span>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">我的破關進度</h2>
+          <p id="board-player" class="text-sm text-slate-600 mt-1"></p>
+        </div>
+        <ol id="level-list" class="space-y-2.5"></ol>
+        <div class="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between gap-3">
+          <div><div class="text-[11px] text-slate-400">破關總分（滿分 210）</div><div id="total-score" class="text-3xl font-black text-amber-300">0</div></div>
+          <div id="pass-status" class="text-right text-sm font-bold"></div>
+        </div>
+        <div id="bonus-box" class="rounded-2xl bg-sky-50 border border-sky-200 p-3 text-sm text-sky-950"></div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">總分＝第1關最佳(30)＋第2關最佳(40)＋第3關最佳(40)＋第4關第一次答對題數×10(100)。每關都能重玩刷新最佳紀錄，過關榜保留你的最高總分。分類大師挑戰是加碼練習，不算進總分。</p>
+      </div>
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">公開榜單</span>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">🏆 分類偵探過關榜</h2>
+          </div>
+          <button onclick="loadLeaderboard()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">重新整理</button>
+        </div>
+        <div id="board-filter" class="flex flex-wrap gap-2"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-xs text-slate-500 border-b border-slate-200"><th class="py-2 pr-2">名次</th><th class="py-2 pr-2">班級</th><th class="py-2 pr-2">姓名</th><th class="py-2 pr-2 text-right">總分</th><th class="py-2 text-right">過關時間</th></tr></thead>
+            <tbody id="board-rows"></tbody>
+          </table>
+        </div>
+        <p id="board-note" class="text-xs text-slate-500"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="no-print bg-slate-800 text-slate-400 text-center py-4 text-xs gutter">
+  國小六年級自然科｜康軒 6上 單元3 動物大解密・動物的分類（二分法）｜闖關複習版
+</footer>
+
+<script>
+// ==================== 1. 動物與特徵資料 ====================
+// 特徵值：true / false；null 表示「有爭議或不適用」，含有 null 的動物群組就不會出現該標準。
+const T = true, F = false, N = null;
+const ANIMALS = {};
+function mk(id, name, e, desc, f) { ANIMALS[id] = Object.assign({ id, name, e, desc }, f); }
+//            viv 胎生, legs 腳數, wings 翅膀, scales 鱗片, fins 鰭, feathers 羽毛, hair 毛, webbed 蹼, horns 角, longears 長耳朵, fangs 犬齒, shell 硬殼, backbone 脊椎, warm 恆溫, stripes 條紋, fly 會飛, carn 肉食
+mk('frog', '蛙', '🐸', '卵生、四隻腳、後腳有蹼、皮膚濕滑沒有鱗片、變溫',
+  { viv:F, legs:4, wings:F, scales:F, fins:F, feathers:F, hair:F, webbed:T, horns:F, longears:F, fangs:N, shell:F, backbone:T, warm:F, stripes:N, fly:F, carn:T });
+mk('butterfly', '蝴蝶', '🦋', '卵生、六隻腳、有翅膀、沒有脊椎、變溫',
+  { viv:F, legs:6, wings:T, scales:N, fins:F, feathers:F, hair:N, webbed:N, horns:N, longears:F, fangs:N, shell:N, backbone:F, warm:F, stripes:N, fly:T, carn:F });
+mk('bird', '鳥（麻雀）', '🐦', '卵生、兩隻腳、有翅膀、身上有羽毛、恆溫',
+  { viv:F, legs:2, wings:T, scales:F, fins:F, feathers:T, hair:F, webbed:F, horns:F, longears:F, fangs:N, shell:F, backbone:T, warm:T, stripes:N, fly:T, carn:N });
+mk('goldfish', '金魚', '🐠', '卵生、沒有腳、有鰭、身體有鱗片、變溫',
+  { viv:F, legs:0, wings:F, scales:T, fins:T, feathers:F, hair:F, webbed:N, horns:F, longears:F, fangs:N, shell:F, backbone:T, warm:F, stripes:N, fly:F, carn:N });
+mk('lizard', '蜥蜴', '🦎', '卵生、四隻腳、身體有鱗片、沒有鰭、變溫',
+  { viv:F, legs:4, wings:F, scales:T, fins:F, feathers:F, hair:F, webbed:F, horns:F, longears:F, fangs:N, shell:F, backbone:T, warm:F, stripes:N, fly:F, carn:N });
+mk('dog', '狗', '🐕', '胎生、四隻腳、身上有毛、有尖銳的犬齒、恆溫',
+  { viv:T, legs:4, wings:F, scales:F, fins:F, feathers:F, hair:T, webbed:F, horns:F, longears:N, fangs:T, shell:F, backbone:T, warm:T, stripes:N, fly:F, carn:N });
+mk('chicken', '雞', '🐔', '卵生、兩隻腳、有翅膀、有羽毛、腳沒有蹼、恆溫',
+  { viv:F, legs:2, wings:T, scales:F, fins:F, feathers:T, hair:F, webbed:F, horns:F, longears:F, fangs:N, shell:F, backbone:T, warm:T, stripes:N, fly:N, carn:N });
+mk('tiger', '虎', '🐯', '胎生、四隻腳、身上有毛和條紋、有尖銳的犬齒、耳朵短小',
+  { viv:T, legs:4, wings:F, scales:F, fins:F, feathers:F, hair:T, webbed:F, horns:F, longears:F, fangs:T, shell:F, backbone:T, warm:T, stripes:T, fly:F, carn:T });
+mk('rabbit', '兔', '🐰', '胎生、四隻腳、身上有毛、有長耳朵、吃草',
+  { viv:T, legs:4, wings:F, scales:F, fins:F, feathers:F, hair:T, webbed:F, horns:F, longears:T, fangs:F, shell:F, backbone:T, warm:T, stripes:F, fly:F, carn:F });
+mk('buffalo', '水牛', '🐃', '胎生、四隻腳、頭上有角、吃草、恆溫',
+  { viv:T, legs:4, wings:F, scales:F, fins:F, feathers:F, hair:T, webbed:F, horns:T, longears:F, fangs:F, shell:F, backbone:T, warm:T, stripes:F, fly:F, carn:F });
+mk('duck', '鴨', '🦆', '卵生、兩隻腳、有翅膀、有羽毛、腳有蹼、恆溫',
+  { viv:F, legs:2, wings:T, scales:F, fins:F, feathers:T, hair:F, webbed:T, horns:F, longears:F, fangs:N, shell:F, backbone:T, warm:T, stripes:N, fly:N, carn:N });
+mk('earthworm', '蚯蚓', '🪱', '卵生、沒有腳、沒有脊椎、身體一節一節、變溫',
+  { viv:F, legs:0, wings:F, scales:F, fins:F, feathers:F, hair:N, webbed:N, horns:F, longears:F, fangs:N, shell:F, backbone:F, warm:F, stripes:N, fly:F, carn:F });
+mk('lion', '獅子', '🦁', '胎生、四隻腳、身上有毛、有尖銳的犬齒、肉食性',
+  { viv:T, legs:4, wings:F, scales:F, fins:F, feathers:F, hair:T, webbed:F, horns:F, longears:F, fangs:T, shell:F, backbone:T, warm:T, stripes:F, fly:F, carn:T });
+mk('zebra', '斑馬', '🦓', '胎生、四隻腳、身上有黑白條紋、吃草、恆溫',
+  { viv:T, legs:4, wings:F, scales:F, fins:F, feathers:F, hair:T, webbed:F, horns:F, longears:N, fangs:F, shell:F, backbone:T, warm:T, stripes:T, fly:F, carn:F });
+mk('turtle', '綠蠵龜', '🐢', '卵生、有硬殼、四肢像槳一樣划水、有脊椎、變溫',
+  { viv:F, legs:N, wings:F, scales:N, fins:N, feathers:F, hair:F, webbed:N, horns:F, longears:F, fangs:N, shell:T, backbone:T, warm:F, stripes:N, fly:F, carn:F });
+mk('snail', '蝸牛', '🐌', '卵生、沒有腳（用腹足爬行）、背著硬殼、沒有脊椎',
+  { viv:F, legs:0, wings:F, scales:F, fins:F, feathers:F, hair:F, webbed:N, horns:N, longears:F, fangs:N, shell:T, backbone:F, warm:F, stripes:N, fly:F, carn:F });
+mk('penguin', '企鵝', '🐧', '卵生、兩隻腳、腳有蹼、有羽毛、翅膀不能飛、恆溫',
+  { viv:F, legs:2, wings:T, scales:F, fins:N, feathers:T, hair:F, webbed:T, horns:F, longears:F, fangs:N, shell:F, backbone:T, warm:T, stripes:N, fly:F, carn:T });
+mk('dolphin', '海豚', '🐬', '胎生、沒有腳、有鰭、用肺呼吸、恆溫',
+  { viv:T, legs:0, wings:F, scales:F, fins:T, feathers:F, hair:F, webbed:N, horns:F, longears:F, fangs:N, shell:F, backbone:T, warm:T, stripes:F, fly:F, carn:T });
+mk('bee', '蜜蜂', '🐝', '卵生、六隻腳、有翅膀、身上有條紋、沒有脊椎',
+  { viv:F, legs:6, wings:T, scales:F, fins:F, feathers:F, hair:N, webbed:N, horns:N, longears:F, fangs:N, shell:N, backbone:F, warm:F, stripes:T, fly:T, carn:F });
+
+const legsIs = (n) => (a) => a.legs == null ? null : a.legs === n;
+const CRIT = {
+  viv:      { yes: '是胎生', no: '不是胎生', f: (a) => a.viv },
+  ovi:      { yes: '是卵生', no: '不是卵生', f: (a) => a.viv == null ? null : !a.viv },
+  warm:     { yes: '是恆溫動物', no: '不是恆溫動物', f: (a) => a.warm },
+  legs4:    { yes: '有四隻腳', no: '不是四隻腳', f: legsIs(4) },
+  legs2:    { yes: '有兩隻腳', no: '不是兩隻腳', f: legsIs(2) },
+  six:      { yes: '有六隻腳', no: '不是六隻腳', f: legsIs(6) },
+  haslegs:  { yes: '有腳', no: '沒有腳', f: (a) => a.legs == null ? null : a.legs > 0 },
+  wings:    { yes: '有翅膀', no: '沒有翅膀', f: (a) => a.wings },
+  scales:   { yes: '身體有鱗片', no: '身體沒有鱗片', f: (a) => a.scales },
+  fins:     { yes: '有鰭', no: '沒有鰭', f: (a) => a.fins },
+  feathers: { yes: '有羽毛', no: '沒有羽毛', f: (a) => a.feathers },
+  hair:     { yes: '身上有毛', no: '身上沒有毛', f: (a) => a.hair },
+  webbed:   { yes: '腳有蹼', no: '腳沒有蹼', f: (a) => a.webbed },
+  horns:    { yes: '頭上有角', no: '頭上沒有角', f: (a) => a.horns },
+  longears: { yes: '有長耳朵', no: '沒有長耳朵', f: (a) => a.longears },
+  fangs:    { yes: '有尖銳的犬齒', no: '沒有尖銳的犬齒', f: (a) => a.fangs },
+  shell:    { yes: '有硬殼', no: '沒有硬殼', f: (a) => a.shell },
+  backbone: { yes: '有脊椎', no: '沒有脊椎', f: (a) => a.backbone },
+  stripes:  { yes: '身上有條紋', no: '身上沒有條紋', f: (a) => a.stripes },
+  fly:      { yes: '會飛', no: '不會飛', f: (a) => a.fly },
+  carn:     { yes: '是肉食性', no: '不是肉食性', f: (a) => a.carn },
+  // 陷阱：不符合二分法規則的標準
+  ears_any: { yes: '有耳朵', no: '沒有耳朵', trap: true, msg: '⚠️ 抓到常見錯誤！這些動物其實都有耳朵（老虎的耳朵只是短小）。想用耳朵來分，要寫清楚「有長耳朵 / 沒有長耳朵」。' },
+  habitat:  { yes: '住在水裡', no: '住在陸地', trap: true, msg: '⚠️ 「住在哪裡」容易有爭議：像蛙小時候住在水裡，長大可以上岸。請改用看得到、查得到的身體特徵。' },
+  cute:     { yes: '很可愛', no: '不可愛', trap: true, msg: '⚠️ 「可不可愛」是個人感覺，每個人的答案都不一樣，不能當科學的分類標準。' },
+  size:     { yes: '體型大', no: '體型小', trap: true, msg: '⚠️ 「體型大小」是比較出來的，沒有明確的標準，換一群動物答案就變了。' }
+};
+const GENERAL_POOL = ['viv','ovi','warm','legs4','legs2','six','haslegs','wings','scales','fins','feathers','hair','webbed','horns','longears','fangs','shell','backbone','stripes','carn'];
+const TRAP_POOL = ['cute','size','habitat'];
+
+// ==================== 2. 共用工具 ====================
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const keyOf = (ids) => ids.slice().sort().join(',');
+const nameOf = (id) => `${ANIMALS[id].e} ${ANIMALS[id].name}`;
+const namesOf = (ids) => ids.map(nameOf).join('、');
+function escapeHTML(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function critVal(cid, id) { const c = CRIT[cid]; return c.trap ? null : c.f(ANIMALS[id]); }
+function applicable(cid, ids) { return !CRIT[cid].trap && ids.every((id) => critVal(cid, id) !== null); }
+function splitBy(cid, ids) {
+  const yes = ids.filter((id) => critVal(cid, id) === true);
+  const no = ids.filter((id) => critVal(cid, id) === false);
+  return { yes, no };
+}
+function splits(cid, ids) { if (!applicable(cid, ids)) return false; const s = splitBy(cid, ids); return s.yes.length > 0 && s.no.length > 0; }
+
+// 這群動物能不能用 pool 裡的標準完全分開（避免出現分不開的題目）
+const solvMemo = new Map();
+function solvable(ids, pool) {
+  if (ids.length <= 1) return true;
+  const k = pool.join('|') + '#' + keyOf(ids);
+  if (solvMemo.has(k)) return solvMemo.get(k);
+  solvMemo.set(k, false);
+  const ok = pool.some((cid) => { if (!splits(cid, ids)) return false; const s = splitBy(cid, ids); return solvable(s.yes, pool) && solvable(s.no, pool); });
+  solvMemo.set(k, ok);
+  return ok;
+}
+function goodSplit(cid, ids, pool) { if (!splits(cid, ids)) return false; const s = splitBy(cid, ids); return solvable(s.yes, pool) && solvable(s.no, pool); }
+
+// ==================== 3. 樹狀圖引擎 ====================
+// node: { ids, label, crit, kids, options, tried, msg, msgType, planned }
+// ctx : { el, root, pool, explicit, trapPool, mode: 'choose'|'reveal'|'read', palette, onDecision, onComplete, decided }
+const PALETTES = {
+  teal:   ['#0f766e', '#0d9488', '#0891b2', '#0284c7', '#4f46e5'],
+  orange: ['#c2410c', '#ea580c', '#d97706', '#ca8a04', '#65a30d'],
+  purple: ['#57534e', '#7e22ce', '#9333ea', '#c026d3', '#db2777'],
+  sky:    ['#0369a1', '#0284c7', '#0891b2', '#0d9488', '#059669'],
+  indigo: ['#3730a3', '#4f46e5', '#6366f1', '#7c3aed', '#9333ea']
+};
+const mkNode = (ids, label) => ({ ids, label: label || null, crit: null, kids: null, options: null, tried: [], msg: '', msgType: '' });
+
+function applySplit(node, cid) {
+  const s = splitBy(cid, node.ids);
+  node.crit = cid;
+  node.kids = [mkNode(s.yes, CRIT[cid].yes), mkNode(s.no, CRIT[cid].no)];
+  node.msg = '';
+}
+function treeComplete(node) { if (node.ids.length <= 1) return true; return !!node.kids && treeComplete(node.kids[0]) && treeComplete(node.kids[1]); }
+function countLeftToSplit(node) { if (node.ids.length <= 1) return 0; return node.kids ? countLeftToSplit(node.kids[0]) + countLeftToSplit(node.kids[1]) : 1; }
+function countDone(node) { if (node.ids.length <= 1) return 0; return node.kids ? 1 + countDone(node.kids[0]) + countDone(node.kids[1]) : 0; }
+
+function nodeOptions(node, ctx) {
+  if (node.options) return node.options;
+  const ex = ctx.explicit && ctx.explicit[keyOf(node.ids)];
+  if (ex) { node.options = shuffle(ex); return node.options; }
+  const pool = ctx.pool;
+  const app = pool.filter((c) => applicable(c, node.ids));
+  const good = shuffle(app.filter((c) => goodSplit(c, node.ids, pool)));
+  const bad = shuffle(app.filter((c) => !splits(c, node.ids)));
+  const nGood = good.length >= 2 && Math.random() < 0.5 ? 2 : 1;
+  const pick = good.slice(0, nGood);
+  // 「有沒有耳朵」陷阱只在全是有毛的哺乳類時出現（鳥、魚的耳朵不明顯，會造成另一種混淆）
+  const traps = shuffle((ctx.trapPool || []).filter((t) => t !== 'ears_any' || node.ids.every((id) => ANIMALS[id].hair === true)));
+  const total = ctx.optionCount || 4;
+  if (traps.length && Math.random() < 0.6) pick.push(traps[0]);
+  bad.forEach((c) => { if (pick.length < total) pick.push(c); });
+  node.options = shuffle(pick);
+  return node.options;
+}
+
+function chooseCrit(node, cid, ctx) {
+  if (node.kids || node.tried.includes(cid)) return;
+  const c = CRIT[cid];
+  const firstTry = node.tried.length === 0;
+  const valid = !c.trap && (ctx.explicit && ctx.explicit[keyOf(node.ids)] ? splits(cid, node.ids) : goodSplit(cid, node.ids, ctx.pool));
+  if (!valid) {
+    node.tried.push(cid);
+    if (c.trap) node.msg = c.msg;
+    else if (!splits(cid, node.ids)) {
+      const s = splitBy(cid, node.ids);
+      const side = s.yes.length ? c.yes : c.no;
+      node.msg = `❌ ${node.ids.map((id) => ANIMALS[id].name).join('、')} 全部都「${side}」，會擠在同一邊，沒有分開！再看看特徵卡。`;
+    } else node.msg = '❌ 這樣分下去，後面會有動物分不開。換一個標準試試看！';
+    node.msgType = 'bad';
+    ctx.onDecision && ctx.onDecision(node, false, cid, true);
+    renderTree(ctx);
+    return;
+  }
+  applySplit(node, cid);
+  ctx.onDecision && ctx.onDecision(node, firstTry, cid, false);
+  renderTree(ctx);
+  if (treeComplete(ctx.root)) ctx.onComplete && ctx.onComplete();
+}
+
+function renderTree(ctx) {
+  ctx.el.innerHTML = '';
+  const leaves = ctx.root.ids.length;
+  const wrap = document.createElement('div');
+  const need = Math.max(280, leaves * (window.innerWidth < 640 ? 110 : 128));
+  wrap.style.minWidth = need + 'px';
+  wrap.appendChild(renderNode(ctx.root, ctx, 0));
+  // 手機上樹狀圖比畫面寬時，提醒可以左右滑動，避免漏看右邊還沒分完的格子
+  const scroller = ctx.el.closest('.tree-scroll');
+  if (scroller && need > (scroller.clientWidth || Math.min(window.innerWidth, 1152) - 80)) {
+    const hint = document.createElement('p');
+    hint.className = 'text-[11px] font-bold text-slate-500 mb-2 sticky left-0';
+    const left = countLeftToSplit(ctx.root);
+    hint.textContent = `👉 樹狀圖可以左右滑動${ctx.mode === 'read' ? '' : left ? `｜還有 ${left} 格沒分完` : '｜全部分完了！'}`;
+    ctx.el.appendChild(hint);
+  }
+  ctx.el.appendChild(wrap);
+}
+
+function renderNode(node, ctx, depth) {
+  const pal = PALETTES[ctx.palette || 'teal'];
+  const color = pal[Math.min(depth, pal.length - 1)];
+  const el = document.createElement('div');
+  el.className = 'tnode';
+  el.style.flex = `${node.ids.length} 1 0`;
+
+  const box = document.createElement('div');
+  box.className = 'tbox' + (node.label ? '' : ' root');
+  if (node.label) {
+    const h = document.createElement('div');
+    h.className = 'tbox-head'; h.style.background = color; h.textContent = node.label;
+    box.appendChild(h);
+  }
+  const body = document.createElement('div');
+  body.className = 'tbox-body'; body.style.borderColor = color;
+  const leaf = node.ids.length === 1;
+  body.innerHTML = node.ids.map((id) => `<span class="whitespace-nowrap">${escapeHTML(nameOf(id))}</span>`).join('<span class="text-slate-300">、</span>') +
+    (leaf && node.label ? ' <span class="leaf-ok">✅</span>' : '');
+  if (leaf && node.label) body.classList.add('leaf-ok');
+  box.appendChild(body);
+  el.appendChild(box);
+
+  if (node.kids) {
+    const a = node.kids[0].ids.length, b = node.kids[1].ids.length, sum = a + b;
+    const line = document.createElement('div'); line.className = 'tline'; el.appendChild(line);
+    const fork = document.createElement('div'); fork.className = 'tfork';
+    fork.style.marginLeft = `${(a / 2) / sum * 100}%`;
+    fork.style.width = `${((a + b / 2) - a / 2) / sum * 100}%`;
+    fork.style.alignSelf = 'flex-start';
+    el.appendChild(fork);
+    const kids = document.createElement('div'); kids.className = 'tkids';
+    node.kids.forEach((k) => kids.appendChild(renderNode(k, ctx, depth + 1)));
+    el.appendChild(kids);
+  } else if (!leaf) {
+    if (ctx.mode === 'reveal') {
+      const cid = ctx.planned[keyOf(node.ids)];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mt-2 px-3 py-1.5 rounded-lg bg-amber-300 hover:bg-amber-400 text-slate-900 text-xs font-black shadow nudge';
+      btn.textContent = `用「${CRIT[cid].yes} / ${CRIT[cid].no}」繼續分 ▸`;
+      btn.onclick = () => { applySplit(node, cid); renderTree(ctx); ctx.onDecision && ctx.onDecision(node, true, cid, false); if (treeComplete(ctx.root)) ctx.onComplete && ctx.onComplete(); };
+      el.appendChild(btn);
+    } else if (ctx.mode === 'choose') {
+      const card = document.createElement('div');
+      card.className = 'mt-2 w-full max-w-[280px] rounded-xl border p-2 text-center';
+      card.style.background = '#fffbeb'; card.style.borderColor = '#fcd34d';
+      card.innerHTML = `<p class="text-[11px] font-black text-amber-900 mb-1.5">❓ 用哪個標準分開這 ${node.ids.length} 種？</p>`;
+      const list = document.createElement('div'); list.className = 'flex flex-col gap-1.5';
+      nodeOptions(node, ctx).forEach((cid) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const tried = node.tried.includes(cid);
+        b.disabled = tried;
+        b.className = 'w-full text-xs font-bold py-1.5 px-2 rounded-lg border transition ' +
+          (tried ? 'bg-rose-50 border-rose-200 text-rose-400 line-through' : 'bg-white border-amber-300 hover:bg-amber-100 text-slate-800');
+        b.textContent = `${CRIT[cid].yes} / ${CRIT[cid].no}`;
+        b.onclick = () => chooseCrit(node, cid, ctx);
+        list.appendChild(b);
+      });
+      card.appendChild(list);
+      if (node.msg) {
+        const m = document.createElement('p');
+        m.className = 'mt-1.5 text-[11px] font-bold text-left leading-snug rounded-md p-1.5 shake ' + (node.msgType === 'bad' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700');
+        m.textContent = node.msg;
+        card.appendChild(m);
+      }
+      el.appendChild(card);
+    }
+  }
+  return el;
+}
+
+// 將完成的樹寫成「習作寫法」或檢索表文字
+function treeLines(node, out, prefix) {
+  out = out || []; prefix = prefix || '';
+  if (!node.kids) return out;
+  node.kids.forEach((k) => {
+    out.push(`${prefix}${k.label} → ${k.ids.length === 1 ? nameOf(k.ids[0]) : namesOf(k.ids)}`);
+    treeLines(k, out, prefix + '　　');
+  });
+  return out;
+}
+
+// ==================== 4. 選擇題元件（答錯可重選，第一次答對才計分） ====================
+function renderMCQ(container, item, opts) {
+  const order = item._order || (item._order = shuffle(item.opts.map((_, i) => i)));
+  container.innerHTML = `
+    <h3 class="text-base sm:text-lg font-black leading-snug ${opts.dark ? 'text-white' : 'text-slate-900'}">${item.q}</h3>
+    <div class="mcq-opts grid grid-cols-1 gap-2"></div>
+    <div class="mcq-fb hidden rounded-xl p-3 text-sm leading-relaxed"></div>`;
+  const wrap = container.querySelector('.mcq-opts');
+  const fb = container.querySelector('.mcq-fb');
+  let tries = 0, solved = false;
+  order.forEach((oi, pos) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const base = 'mcq-btn rounded-xl border-2 px-3.5 py-3 text-left text-sm font-bold transition flex items-start gap-2.5 ';
+    b.className = base + (opts.dark ? 'border-white/20 bg-white/10 hover:bg-white/20 text-white' : 'border-slate-200 bg-slate-50 hover:border-violet-400 hover:bg-violet-50 text-slate-800');
+    b.innerHTML = `<span class="shrink-0 w-6 h-6 rounded-full ${opts.dark ? 'bg-white/20' : 'bg-white border border-slate-300'} flex items-center justify-center text-xs">${String.fromCharCode(65 + pos)}</span><span>${item.opts[oi]}</span>`;
+    b.onclick = () => {
+      if (solved) return;
+      tries++;
+      const ok = oi === item.a;
+      if (tries === 1) opts.onFirst && opts.onFirst(ok);
+      fb.classList.remove('hidden');
+      if (ok) {
+        solved = true;
+        container.querySelectorAll('.mcq-btn').forEach((x) => { x.disabled = true; if (x !== b) x.classList.add('opacity-50'); });
+        b.className = base + 'border-emerald-500 bg-emerald-50 text-emerald-950';
+        fb.className = 'mcq-fb rounded-xl p-3 text-sm leading-relaxed bg-emerald-50 border border-emerald-200 text-emerald-950';
+        fb.innerHTML = `<strong>${tries === 1 ? '✅ 一次就答對！' : '✅ 修正成功！（這題不加分）'}</strong> ${item.why}` + (opts.nextLabel ? `<div class="mt-2 text-right"><button class="mcq-next px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">${opts.nextLabel}</button></div>` : '');
+        const nb = fb.querySelector('.mcq-next'); if (nb) nb.onclick = opts.onNext;
+        opts.onSolved && opts.onSolved(tries === 1);
+      } else {
+        b.disabled = true;
+        b.className = base + 'border-rose-300 bg-rose-50 text-rose-800 opacity-70 shake';
+        fb.className = 'mcq-fb rounded-xl p-3 text-sm leading-relaxed bg-amber-50 border border-amber-200 text-amber-950';
+        fb.innerHTML = `<strong>🤔 再想一想：</strong>${item.hint}`;
+      }
+    };
+    wrap.appendChild(b);
+  });
+}
+
+// ==================== 5. 題目資料 ====================
+const L1_CHECKS = [
+  { id: 'c1', q: '小廷這一組總共用了幾個分類標準，才把 6 種動物全部分開？', opts: ['3 個', '5 個', '6 個'], a: 1,
+    hint: '數一數樹狀圖裡「分岔」了幾次：胎生、六隻腳、鱗片……還有呢？',
+    why: '胎生、六隻腳、鱗片、鰭、翅膀，一共 5 個。每分一次就多一組，6 種動物要分成 6 格，所以要分 5 次。' },
+  { id: 'c2', q: '為什麼「金魚、蜥蜴」那一格還要繼續往下分？', opts: ['因為金魚住在水裡', '因為那一格還有 2 種動物，要分到每格只剩 1 種', '因為鱗片這個標準是錯的'], a: 1,
+    hint: '想想法則 3：什麼時候才可以停下來？',
+    why: '法則 3：只要一格還有 2 種以上的動物，就要繼續分。所以再用「有鰭 / 沒有鰭」把金魚和蜥蜴分開。' },
+  { id: 'c3', q: '下面哪一個可以當作二分法的分類標準？', opts: ['好不好看', '跑得快 / 跑得慢', '有翅膀 / 沒有翅膀'], a: 2,
+    hint: '法則 2：要用看得到、查得到的身體特徵，不能用感覺或比較。',
+    why: '「有翅膀 / 沒有翅膀」是看得到的身體構造，答案每個人都一樣。好不好看是感覺，快或慢是比較出來的。' }
+];
+
+const L4_QUIZ = [
+  { id: 'q1', q: '阿明把「虎、兔、水牛」分成：「有尖銳犬齒」和「有長耳朵」。哪裡錯了？',
+    opts: ['虎其實沒有尖銳的犬齒', '同時用了兩個不同的標準，應該寫「有尖銳犬齒 / 沒有尖銳犬齒」', '這三種動物不能用二分法'], a: 1,
+    hint: '法則 1：一次只能用「幾個」標準？兩邊是不是成對的？',
+    why: '兩邊要是同一個標準的「有 / 沒有」。犬齒和耳朵是兩個標準，水牛兩邊都放不進去。' },
+  { id: 'q2', q: '小華把「雞、鴨」分成：「很可愛」和「不可愛」。為什麼科學分類不能這樣寫？',
+    opts: ['可愛是個人的感覺，每個人標準不同；應該用「腳有蹼 / 腳沒有蹼」', '因為雞和鴨都不可愛', '因為可愛要寫成「非常可愛」才對'], a: 0,
+    hint: '法則 2：別人照著你的標準分，會得到一樣的結果嗎？',
+    why: '分類標準要讓每個人都得到同樣答案。腳有沒有蹼看得到，鴨有蹼、雞沒有，誰來分都一樣。' },
+  { id: 'q3', q: '大雄把「虎、兔、水牛」用「是不是四隻腳」來分類，結果會怎樣？',
+    opts: ['水牛是兩隻腳，所以可以分開', '三種動物都是四隻腳，全部擠在同一邊，沒有分開', '可以分成三組'], a: 1,
+    hint: '看特徵卡：虎、兔、水牛各有幾隻腳？',
+    why: '選標準前要先觀察：大家都有的特徵分不開動物，要找「有的有、有的沒有」的特徵。' },
+  { id: 'q4', q: '小美用「有沒有耳朵」區分「虎」和「兔」。哪裡不符合科學事實？',
+    opts: ['老虎也有耳朵（只是短小），要寫「有長耳朵 / 沒有長耳朵」才正確', '兔子沒有耳朵，老虎才有，所以寫反了', '耳朵不是身體構造'], a: 0,
+    hint: '老虎真的沒有耳朵嗎？想一想老虎的頭長什麼樣子。',
+    why: '用字要精準。老虎有耳朵，只是比較短；兔子的耳朵特別長，所以要寫「有長耳朵 / 沒有長耳朵」。' },
+  { id: 'q5', q: '小志分出「沒有翅膀：蛙、金魚、蜥蜴、狗」這一格後，就把習作交出去了。他忘了什麼？',
+    opts: ['忘了把動物畫上顏色', '那一格還有 4 種動物，要繼續分到每格只剩 1 種', '沒有翅膀的動物不用分類'], a: 1,
+    hint: '法則 3：一格裡有幾種動物時，才可以停？',
+    why: '二分法要分到每一格只剩 1 種動物。這一格可以再用「是胎生 / 不是胎生」等標準繼續分。' },
+  { id: 'q6', q: '小蓉想用「住在水裡 / 住在陸地」來分「蛙」和「蜥蜴」。為什麼不是好標準？',
+    opts: ['蛙小時候住水裡、長大可以上岸，答案會有爭議', '因為蜥蜴住在水裡', '住的地方是身體構造，太難觀察'], a: 0,
+    hint: '蛙一生都住在同一個地方嗎？想想蝌蚪。',
+    why: '好的標準要明確、沒有爭議。蛙兩邊都可能放，改用「身體有鱗片 / 沒有鱗片」就很清楚。' },
+  { id: 'q7', q: '小芳想把「獅子、兔、狗」用食性分成「肉食性、草食性、雜食性」三組。哪裡不合二分法？',
+    opts: ['動物不能用食性分類', '二分法每次只能分成兩組，要改成「是肉食性 / 不是肉食性」', '狗是草食性'], a: 1,
+    hint: '「二」分法，每次分成幾組？',
+    why: '二分法每次只分兩組。三種食性可以先分「是肉食性 / 不是肉食性」，再往下分。' },
+  { id: 'q8', q: '用二分法把 6 種動物全部分開，一共要用幾次分類標準？',
+    opts: ['3 次', '5 次', '6 次'], a: 1,
+    hint: '每分一次，組數就多 1 組。從 1 組變成 6 組，要分幾次？',
+    why: '1 組 → 6 組，每次多 1 組，所以要 5 次。不管怎麼分，答案都是「動物數減 1」。' },
+  { id: 'q9', q: '小傑用「體型大 / 體型小」來分「狗、兔」。為什麼不好？',
+    opts: ['大小是比較出來的，沒有明確標準，換一群動物答案就變了', '因為狗和兔一樣大', '因為體型要用公尺寫'], a: 0,
+    hint: '大狗、小狗、大兔子……「大」的標準是什麼？',
+    why: '比較出來的特徵會因為一起比的動物不同而改變。改用「有尖銳的犬齒 / 沒有尖銳的犬齒」就很明確。' },
+  { id: 'q10', q: '照小廷的分類樹走：「不是胎生 → 不是六隻腳 → 身體有鱗片 → 沒有鰭」，會找到哪一種動物？',
+    opts: ['🐠 金魚', '🦎 蜥蜴', '🐸 蛙'], a: 1,
+    hint: '回第 1 關看樹狀圖，一格一格往下走。有鱗片的是哪兩種？哪一種沒有鰭？',
+    why: '有鱗片的是金魚和蜥蜴，其中沒有鰭的是蜥蜴。照著標準一步步走，就是「使用檢索表」的方法。' }
+];
+const ALL_QS = Object.fromEntries([...L1_CHECKS, ...L4_QUIZ].map((q) => [q.id, q]));
+
+// ==================== 6. 介面切換、提示、彩帶 ====================
+const STAGES = ['l1', 'l2', 'l3', 'l4', 'master', 'review', 'board'];
+const TAB_BASE = 'stage-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap shrink-0 ';
+function switchStage(name, fromHash) {
+  if (!STAGES.includes(name)) name = 'l1';
+  STAGES.forEach((s) => {
+    document.getElementById('stage-' + s).classList.toggle('hidden', s !== name);
+    const b = document.getElementById('tab-' + s);
+    b.setAttribute('aria-current', s === name ? 'page' : 'false');
+    const passed = (s === 'l1' && lv1Pass()) || (s === 'l2' && progress.l2.done) || (s === 'l3' && progress.l3.done) || (s === 'l4' && (progress.l4.best || 0) >= 8);
+    b.className = TAB_BASE + (s === name ? 'bg-white text-emerald-800 shadow' : 'bg-emerald-700/60 text-emerald-50 hover:bg-emerald-700');
+    b.dataset.label = b.dataset.label || b.textContent;
+    b.textContent = (passed ? '✅ ' : '') + b.dataset.label;
+  });
+  const active = document.getElementById('tab-' + name);
+  if (active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (name === 'board') { renderProgress(); loadLeaderboard(); }
+  if (name === 'review') renderReview();
+  if (!fromHash) { try { history.replaceState(null, '', '#' + name); } catch (e) {} window.scrollTo({ top: 0, behavior: 'smooth' }); }
+}
+function refreshTabs() { const cur = STAGES.find((s) => !document.getElementById('stage-' + s).classList.contains('hidden')) || 'l1'; switchStage(cur, true); }
+
+function showToast(message, type) {
+  const inner = document.getElementById('toast-inner');
+  document.getElementById('toast-message').textContent = message;
+  const base = 'rounded-2xl px-4 py-3 text-sm font-semibold shadow-sm border flex items-center justify-between gap-3 ';
+  inner.className = base + (type === 'success' ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : type === 'warn' ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-sky-50 border-sky-300 text-sky-950');
+  document.getElementById('toast-banner').classList.remove('hidden');
+}
+function hideToast() { document.getElementById('toast-banner').classList.add('hidden'); }
+
+function celebrate() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.getElementById('confetti'); const ctx = c.getContext('2d');
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  const colors = ['#059669', '#0284c7', '#f59e0b', '#e11d48', '#7c3aed'];
+  const bits = Array.from({ length: 110 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * 0.4, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, vy: 2 + Math.random() * 3, vx: -1.5 + Math.random() * 3, r: Math.random() * Math.PI, vr: -0.2 + Math.random() * 0.4, col: colors[Math.floor(Math.random() * colors.length)] }));
+  let frame = 0;
+  (function tick() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    bits.forEach((b) => { b.x += b.vx; b.y += b.vy; b.r += b.vr; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.col; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore(); });
+    if (++frame < 150) requestAnimationFrame(tick); else ctx.clearRect(0, 0, c.width, c.height);
+  })();
+}
+
+function addWrong(id) { if (!progress.wrong.includes(id)) progress.wrong.push(id); }
+
+// ==================== 7. 第1關：小廷的分類樹 ====================
+const L1_IDS = ['frog', 'butterfly', 'bird', 'goldfish', 'lizard', 'dog'];
+const L1_PLAN = {};
+L1_PLAN[keyOf(L1_IDS)] = 'viv';
+L1_PLAN[keyOf(['frog', 'butterfly', 'bird', 'goldfish', 'lizard'])] = 'six';
+L1_PLAN[keyOf(['frog', 'bird', 'goldfish', 'lizard'])] = 'scales';
+L1_PLAN[keyOf(['goldfish', 'lizard'])] = 'fins';
+L1_PLAN[keyOf(['frog', 'bird'])] = 'wings';
+let l1 = null;
+
+function resetL1() {
+  l1 = { checks: {}, recorded: false, wrong: [] };
+  l1.ctx = { el: document.getElementById('l1-tree'), root: mkNode(L1_IDS), mode: 'reveal', planned: L1_PLAN, palette: 'teal',
+    onDecision: updateL1Status, onComplete: () => { updateL1Status(); maybeFinishL1(); } };
+  renderTree(l1.ctx); updateL1Status();
+  const box = document.getElementById('l1-checks');
+  box.innerHTML = '';
+  L1_CHECKS.forEach((item) => {
+    delete item._order;
+    const d = document.createElement('div'); d.className = 'space-y-2';
+    box.appendChild(d);
+    renderMCQ(d, item, { dark: true,
+      onFirst: (ok) => { l1.checks[item.id] = ok; if (!ok) { l1.wrong.push(item.id); addWrong(item.id); saveProgress(); } },
+      onSolved: () => maybeFinishL1() });
+  });
+}
+function updateL1Status() {
+  const done = countDone(l1.ctx.root);
+  document.getElementById('l1-tree-status').textContent = treeComplete(l1.ctx.root)
+    ? '✅ 6 種動物都分開了！每一格只剩 1 種動物。你發現了嗎：分了 5 次。'
+    : `已經分了 ${done} 次，還有動物擠在同一格，繼續點黃色按鈕吧！`;
+}
+function maybeFinishL1() {
+  if (!treeComplete(l1.ctx.root)) { if (Object.keys(l1.checks).length) showToast('答得好！別忘了把上面的樹狀圖全部展開，才算過第 1 關。', 'info'); return; }
+  const solvedAll = document.querySelectorAll('#l1-checks .mcq-btn.border-emerald-500').length === L1_CHECKS.length;
+  if (!solvedAll || l1.recorded) return;
+  l1.recorded = true;
+  const pts = L1_CHECKS.filter((q) => l1.checks[q.id]).length * 10;
+  const first = !progress.l1.done;
+  progress.l1.done = true;
+  if (progress.l1.best == null || pts > progress.l1.best) progress.l1.best = pts;
+  saveProgress();
+  recordEvent('第1關 發現秘密', pts, 30, l1.wrong.length ? '第一次答錯：' + l1.wrong.join('、') : '法則檢核全對');
+  showToast(`${first ? '第 1 關過關！' : '第 1 關完成！'}法則檢核得 ${pts} / 30 分。`, 'success');
+  if (pts === 30) celebrate();
+  checkAllPassed(); refreshTabs();
+}
+const lv1Pass = () => !!progress.l1.done;
+
+// ==================== 8. 第2關：小妍接力 ====================
+const L2_IDS = ['frog', 'butterfly', 'bird', 'goldfish', 'lizard', 'dog'];
+const L2_POOL = ['viv','ovi','warm','legs4','legs2','six','haslegs','wings','scales','fins','feathers','hair','backbone','webbed'];
+const L2_EXPLICIT = {};
+L2_EXPLICIT[keyOf(['butterfly', 'bird'])] = ['fly', 'six', 'feathers'];
+L2_EXPLICIT[keyOf(['frog', 'goldfish', 'lizard', 'dog'])] = ['viv', 'habitat', 'backbone'];
+L2_EXPLICIT[keyOf(['frog', 'goldfish', 'lizard'])] = ['scales', 'ovi', 'backbone'];
+L2_EXPLICIT[keyOf(['goldfish', 'lizard'])] = ['fins', 'scales', 'legs4'];
+let l2 = null;
+function resetL2() {
+  const root = mkNode(L2_IDS);
+  applySplit(root, 'wings');
+  l2 = { score: 0, wrong: [], recorded: false };
+  l2.ctx = { el: document.getElementById('l2-tree'), root, mode: 'choose', pool: L2_POOL, explicit: L2_EXPLICIT, palette: 'orange',
+    onDecision: (node, firstOk, cid, isWrong) => {
+      if (isWrong) { l2.wrong.push(`${node.ids.map((i) => ANIMALS[i].name).join('')}選了「${CRIT[cid].yes}/${CRIT[cid].no}」`); return; }
+      if (firstOk) l2.score += 10;
+      document.getElementById('l2-score').textContent = `${l2.score} / 40`;
+    },
+    onComplete: finishL2 };
+  document.getElementById('l2-score').textContent = '0 / 40';
+  document.getElementById('l2-done').classList.add('hidden');
+  renderTree(l2.ctx);
+}
+function finishL2() {
+  if (l2.recorded) return; l2.recorded = true;
+  const first = !progress.l2.done;
+  progress.l2.done = true;
+  if (progress.l2.best == null || l2.score > progress.l2.best) progress.l2.best = l2.score;
+  saveProgress();
+  recordEvent('第2關 小妍接力', l2.score, 40, l2.wrong.length ? '選錯：' + l2.wrong.join('；') : '每格一次選對');
+  const d = document.getElementById('l2-done');
+  d.classList.remove('hidden');
+  d.innerHTML = `<strong>🔍 探究發現（本次 ${l2.score} / 40 分）：</strong>小廷先用「胎生」，小妍先用「翅膀」，第一刀不一樣，但只要遵守二分法規則，<strong>條條大路通羅馬，最後都能把所有動物分開！</strong>而且兩組都剛好分了 5 次。`;
+  showToast(`${first ? '第 2 關過關！' : '第 2 關完成！'}本次 ${l2.score} / 40 分。`, 'success');
+  if (l2.score === 40) celebrate();
+  checkAllPassed(); refreshTabs();
+}
+
+// ==================== 9. 第3關：習作模擬器 ====================
+const L3_IDS = ['chicken', 'lizard', 'tiger', 'rabbit', 'buffalo', 'duck'];
+const L3_LETTER = { chicken: 'A', lizard: 'B', tiger: 'C', rabbit: 'D', buffalo: 'E', duck: 'F' };
+const L3_CARD = {
+  chicken: '卵生、兩隻腳、有翅膀、<strong>腳沒有蹼</strong>', lizard: '卵生、<strong>四隻腳</strong>、有鱗片',
+  tiger: '胎生、四隻腳、<strong>有尖銳的犬齒</strong>（耳朵短小）', rabbit: '胎生、四隻腳、<strong>有長耳朵</strong>',
+  buffalo: '胎生、四隻腳、<strong>頭上有角</strong>', duck: '卵生、兩隻腳、有翅膀、<strong>腳有蹼</strong>'
+};
+const L3_POOL = ['ovi','legs4','legs2','wings','webbed','scales','fangs','longears','horns'];
+const L3_EXPLICIT = {};
+L3_EXPLICIT[keyOf(['tiger', 'rabbit', 'buffalo'])] = ['legs4', 'ears_any', 'horns', 'longears', 'fangs'];
+L3_EXPLICIT[keyOf(['chicken', 'lizard', 'duck'])] = ['ovi', 'wings', 'legs2', 'scales'];
+let l3 = null;
+function renderL3Cards() {
+  const colors = ['bg-amber-50 border-amber-200', 'bg-emerald-50 border-emerald-200', 'bg-orange-50 border-orange-200', 'bg-pink-50 border-pink-200', 'bg-slate-100 border-slate-300', 'bg-sky-50 border-sky-200'];
+  document.getElementById('l3-cards').innerHTML = L3_IDS.map((id, i) => `
+    <div class="${colors[i]} border rounded-xl p-2.5 text-center shadow-sm">
+      <div class="text-2xl" aria-hidden="true">${ANIMALS[id].e}</div>
+      <div class="font-black text-slate-800 text-sm">${L3_LETTER[id]}. ${ANIMALS[id].name}</div>
+      <p class="text-[11px] text-slate-600 mt-1 leading-tight">${L3_CARD[id]}</p>
+    </div>`).join('');
+}
+function resetL3() {
+  const root = mkNode(L3_IDS);
+  applySplit(root, 'viv');
+  l3 = { score: 0, wrong: [], recorded: false };
+  l3.ctx = { el: document.getElementById('l3-tree'), root, mode: 'choose', pool: L3_POOL, explicit: L3_EXPLICIT, trapPool: ['ears_any'], palette: 'purple', optionCount: 4,
+    onDecision: (node, firstOk, cid, isWrong) => {
+      if (isWrong) { l3.wrong.push(`${node.ids.map((i) => L3_LETTER[i]).join('')}選了「${CRIT[cid].yes}/${CRIT[cid].no}」`); return; }
+      if (firstOk) l3.score += 10;
+      document.getElementById('l3-score').textContent = `${l3.score} / 40`;
+    },
+    onComplete: finishL3 };
+  document.getElementById('l3-score').textContent = '0 / 40';
+  document.getElementById('l3-done').classList.add('hidden');
+  renderTree(l3.ctx);
+}
+function finishL3() {
+  if (l3.recorded) return; l3.recorded = true;
+  const first = !progress.l3.done;
+  progress.l3.done = true;
+  if (progress.l3.best == null || l3.score > progress.l3.best) progress.l3.best = l3.score;
+  saveProgress();
+  const lines = treeLines(l3.ctx.root);
+  recordEvent('第3關 習作挑戰', l3.score, 40, (l3.wrong.length ? '選錯：' + l3.wrong.join('；') + '｜' : '') + '分類樹：' + lines.map((s) => s.trim()).join('／'));
+  const d = document.getElementById('l3-done');
+  d.classList.remove('hidden');
+  d.innerHTML = `
+    <div class="text-center"><div class="text-3xl">🎉🏆🎉</div>
+    <h3 class="text-lg font-black text-emerald-900">完成習作第 39 頁的分類樹！本次 ${l3.score} / 40 分</h3></div>
+    <div class="rounded-xl bg-white border border-emerald-200 p-3">
+      <div class="text-xs font-black text-emerald-800 mb-1">📝 你的分類可以這樣寫進習作：</div>
+      <pre class="text-sm text-slate-800 whitespace-pre-wrap font-sans leading-relaxed">${escapeHTML(lines.join('\n'))}</pre>
+    </div>
+    <p class="text-xs text-emerald-800">別的同學選的標準可能和你不一樣，只要每次只用一個標準、分到每格只剩 1 種，都是正確答案。按「全部重設」可以換一種分法再挑戰！</p>`;
+  showToast(`${first ? '第 3 關過關！' : '第 3 關完成！'}本次 ${l3.score} / 40 分。`, 'success');
+  if (l3.score === 40) celebrate();
+  checkAllPassed(); refreshTabs();
+}
+
+// ==================== 10. 第4關：偵探除錯營 ====================
+let l4 = null;
+function startL4() {
+  l4 = { idx: 0, first: {}, recorded: false };
+  L4_QUIZ.forEach((q) => delete q._order);
+  renderL4();
+}
+function renderL4Dots() {
+  const dots = document.getElementById('l4-dots'); dots.innerHTML = '';
+  L4_QUIZ.forEach((q, i) => {
+    const s = document.createElement('span');
+    const v = l4.first[q.id];
+    s.className = 'h-2 flex-1 rounded-full ' + (v === true ? 'bg-emerald-500' : v === false ? 'bg-rose-400' : i === l4.idx ? 'bg-amber-400' : 'bg-slate-200');
+    dots.appendChild(s);
+  });
+  document.getElementById('l4-score').textContent = `${Object.values(l4.first).filter(Boolean).length} / ${L4_QUIZ.length}`;
+}
+function renderL4() {
+  renderL4Dots();
+  const body = document.getElementById('l4-body');
+  if (l4.idx >= L4_QUIZ.length) { finishL4(body); return; }
+  const item = L4_QUIZ[l4.idx];
+  body.innerHTML = `<div class="flex items-center gap-2"><span class="bg-rose-500 text-white text-xs font-black px-2 py-0.5 rounded">案件 ${l4.idx + 1}</span><span class="text-xs text-slate-500">共 ${L4_QUIZ.length} 案</span></div><div id="l4-q" class="space-y-3"></div>`;
+  renderMCQ(document.getElementById('l4-q'), item, {
+    nextLabel: l4.idx === L4_QUIZ.length - 1 ? '看結果' : '下一案 →',
+    onFirst: (ok) => { l4.first[item.id] = ok; if (!ok) addWrong(item.id); saveProgress(); renderL4Dots(); },
+    onNext: () => { l4.idx++; renderL4(); }
+  });
+}
+function finishL4(body) {
+  const correct = Object.values(l4.first).filter(Boolean).length;
+  const wrong = L4_QUIZ.map((q, i) => l4.first[q.id] ? null : i + 1).filter(Boolean);
+  if (!l4.recorded) {
+    l4.recorded = true;
+    if (progress.l4.best == null || correct > progress.l4.best) progress.l4.best = correct;
+    saveProgress();
+    recordEvent('第4關 偵探除錯營', correct, L4_QUIZ.length, wrong.length ? '第一次答錯案件：' + wrong.join('、') : '全部一次答對');
+    checkAllPassed(); refreshTabs();
+  }
+  const pass = correct >= 8;
+  const stars = correct >= 10 ? 3 : correct >= 8 ? 2 : 1;
+  body.innerHTML = `
+    <div class="rounded-3xl bg-gradient-to-br from-rose-600 to-violet-700 text-white p-6 sm:p-8 text-center space-y-3">
+      <div class="text-4xl tracking-widest" aria-label="${stars} 顆星">${'★'.repeat(stars)}<span class="opacity-30">${'★'.repeat(3 - stars)}</span></div>
+      <div class="text-2xl font-black">${correct === 10 ? '金牌分類偵探' : pass ? '銀牌分類偵探' : '見習分類偵探'}</div>
+      <div class="text-lg font-bold">第一次就答對 ${correct} / ${L4_QUIZ.length} 案　${pass ? '（第 4 關過關！）' : '（要 8 案才過關，再挑戰一次！）'}</div>
+      <p class="text-sm text-rose-50/90">${wrong.length ? `答錯的案件（${wrong.join('、')}）已經收進「錯題本」，去複習一下吧！` : '十案全破，你是真正的分類偵探！'}</p>
+      <div class="flex flex-wrap justify-center gap-2 pt-2">
+        <button onclick="startL4()" class="px-4 py-2.5 rounded-xl bg-white text-rose-900 font-bold text-sm">再挑戰一次</button>
+        <button onclick="switchStage('${wrong.length ? 'review' : 'master'}')" class="px-4 py-2.5 rounded-xl bg-amber-300 text-slate-900 font-bold text-sm">${wrong.length ? '前往錯題本' : '挑戰分類大師'}</button>
+      </div>
+    </div>`;
+  if (pass) celebrate();
+}
+
+// ==================== 11. 分類大師挑戰 ====================
+const MASTER_POOL = GENERAL_POOL;
+let master = null, keyGame = null, masterTab = 'build';
+function switchMaster(t) {
+  masterTab = t;
+  document.getElementById('master-build').hidden = t !== 'build';
+  document.getElementById('master-key').hidden = t !== 'key';
+  ['build', 'key'].forEach((x) => {
+    document.getElementById('mtab-' + x).className = 'mtab px-4 py-2 rounded-xl text-sm font-black ' + (x === t ? 'bg-sky-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+  });
+  if (t === 'key' && !keyGame) newKeyRound();
+}
+function pickAnimals(n) {
+  const all = Object.keys(ANIMALS);
+  for (let k = 0; k < 300; k++) {
+    const ids = shuffle(all).slice(0, n);
+    if (solvable(ids, MASTER_POOL)) return ids;
+  }
+  return L1_IDS.slice(0, n);
+}
+function renderMasterBest() {
+  const m = progress.master;
+  document.getElementById('master-best').innerHTML = `我的最佳：挑戰 A ${m.bestStars ? '★'.repeat(m.bestStars) : '—'}（完成 ${m.rounds || 0} 局）｜挑戰 B ${m.keyBest == null ? '—' : m.keyBest + ' / 5'}`;
+}
+function newMasterRound() {
+  const n = parseInt(document.getElementById('master-n').value, 10) || 6;
+  const ids = pickAnimals(n);
+  master = { ids, miss: 0, wrong: [], recorded: false };
+  document.getElementById('master-cards').innerHTML = ids.map((id) => `
+    <div class="rounded-xl border border-sky-200 bg-white p-2 text-center shadow-sm">
+      <div class="text-2xl" aria-hidden="true">${ANIMALS[id].e}</div>
+      <div class="font-black text-sm text-slate-900">${ANIMALS[id].name}</div>
+      <p class="text-[11px] text-slate-600 leading-tight mt-0.5">${ANIMALS[id].desc}</p>
+    </div>`).join('');
+  master.ctx = { el: document.getElementById('master-tree'), root: mkNode(ids), mode: 'choose', pool: MASTER_POOL, trapPool: TRAP_POOL, palette: 'sky', optionCount: 4,
+    onDecision: (node, firstOk, cid, isWrong) => {
+      if (isWrong) { master.miss++; master.wrong.push(`${CRIT[cid].yes}/${CRIT[cid].no}`); }
+      document.getElementById('master-miss').textContent = master.miss;
+      document.getElementById('master-prog').textContent = `${countDone(master.ctx.root)} / ${ids.length - 1} 次`;
+    },
+    onComplete: finishMaster };
+  document.getElementById('master-miss').textContent = '0';
+  document.getElementById('master-prog').textContent = `0 / ${ids.length - 1} 次`;
+  document.getElementById('master-done').classList.add('hidden');
+  renderTree(master.ctx);
+}
+function finishMaster() {
+  if (master.recorded) return; master.recorded = true;
+  const stars = master.miss === 0 ? 3 : master.miss <= 2 ? 2 : 1;
+  progress.master.rounds = (progress.master.rounds || 0) + 1;
+  if (!progress.master.bestStars || stars > progress.master.bestStars) progress.master.bestStars = stars;
+  saveProgress(); renderMasterBest();
+  recordEvent('大師挑戰A 自己分到底', stars, 3, `${master.ids.length}種：${master.ids.map((i) => ANIMALS[i].name).join('、')}；失誤${master.miss}次${master.wrong.length ? '（' + master.wrong.join('、') + '）' : ''}`);
+  const d = document.getElementById('master-done');
+  d.classList.remove('hidden');
+  d.innerHTML = `
+    <div class="text-4xl tracking-widest">${'★'.repeat(stars)}<span class="opacity-30">${'★'.repeat(3 - stars)}</span></div>
+    <div class="text-xl font-black">${stars === 3 ? '分類大師！零失誤完成' : stars === 2 ? '很接近了！' : '完成了，再練一局會更好'}</div>
+    <p class="text-sm text-sky-50">${master.ids.length} 種動物、分了 ${master.ids.length - 1} 次、失誤 ${master.miss} 次。</p>
+    <button onclick="newMasterRound()" class="mt-2 px-4 py-2.5 rounded-xl bg-white text-sky-900 font-bold text-sm">再來一局（換一批動物）</button>`;
+  if (stars === 3) celebrate();
+}
+
+// 挑戰 B：檢索表追蹤
+function randomTree(ids, pool) {
+  const node = mkNode(ids);
+  (function grow(n) {
+    if (n.ids.length <= 1) return;
+    const c = shuffle(pool.filter((cid) => goodSplit(cid, n.ids, pool)))[0];
+    applySplit(n, c); n.kids.forEach(grow);
+  })(node);
+  return node;
+}
+function leafPaths(node, path, out) {
+  out = out || []; path = path || [];
+  if (!node.kids) { out.push({ id: node.ids[0], path }); return out; }
+  node.kids.forEach((k) => leafPaths(k, path.concat(k.label), out));
+  return out;
+}
+function newKeyRound() {
+  const ids = pickAnimals(6);
+  const root = randomTree(ids, MASTER_POOL);
+  keyGame = { ids, root, qs: shuffle(leafPaths(root)).slice(0, 5), idx: 0, score: 0, recorded: false };
+  renderTree({ el: document.getElementById('key-tree'), root, mode: 'read', palette: 'indigo' });
+  renderKeyQ();
+}
+function renderKeyQ() {
+  const box = document.getElementById('key-q');
+  if (keyGame.idx >= keyGame.qs.length) {
+    if (!keyGame.recorded) {
+      keyGame.recorded = true;
+      if (progress.master.keyBest == null || keyGame.score > progress.master.keyBest) progress.master.keyBest = keyGame.score;
+      saveProgress(); renderMasterBest();
+      recordEvent('大師挑戰B 檢索表追蹤', keyGame.score, 5, keyGame.ids.map((i) => ANIMALS[i].name).join('、'));
+    }
+    box.innerHTML = `<div class="text-center space-y-2"><div class="text-2xl font-black text-indigo-900">本局第一次答對 ${keyGame.score} / 5 題</div>
+      <p class="text-sm text-slate-600">會照著標準一步一步走，就會使用檢索表了！</p>
+      <button onclick="newKeyRound()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">換一張檢索表再玩</button></div>`;
+    if (keyGame.score === 5) celebrate();
+    return;
+  }
+  const q = keyGame.qs[keyGame.idx];
+  const others = shuffle(keyGame.ids.filter((i) => i !== q.id)).slice(0, 2);
+  const opts = shuffle([q.id, ...others]);
+  const item = { q: `第 ${keyGame.idx + 1} 題：照著檢索表走「${q.path.join(' → ')}」，會找到哪一種動物？`, opts: opts.map(nameOf), a: opts.indexOf(q.id),
+    hint: '從最上面開始，每一層選和路線一樣的那一邊，一格一格往下走。',
+    why: `${nameOf(q.id)}：${ANIMALS[q.id].desc}。` };
+  renderMCQ(box, item, { nextLabel: keyGame.idx === keyGame.qs.length - 1 ? '看結果' : '下一題 →',
+    onFirst: (ok) => { if (ok) keyGame.score++; },
+    onNext: () => { keyGame.idx++; renderKeyQ(); } });
+}
+
+// ==================== 12. 複習筆記與錯題本 ====================
+const CANDO = [
+  '我能說出二分法的三大黃金法則',
+  '我能選出「有的有、有的沒有」的特徵來分類',
+  '我能把一群動物分到每格只剩 1 種',
+  '我能看出別人的分類哪裡不符合規則，並說出怎麼改',
+  '我能照著檢索表找出是哪一種動物'
+];
+function renderReview() {
+  const cando = document.getElementById('cando');
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(candoKey()) || '{}'); } catch (e) {}
+  cando.innerHTML = '';
+  CANDO.forEach((t, i) => {
+    const l = document.createElement('label'); l.className = 'flex items-start gap-2 text-amber-950';
+    l.innerHTML = `<input type="checkbox" class="mt-1" ${saved[i] ? 'checked' : ''}> <span>${t}</span>`;
+    l.querySelector('input').onchange = (e) => { saved[i] = e.target.checked; try { localStorage.setItem(candoKey(), JSON.stringify(saved)); } catch (er) {} };
+    cando.appendChild(l);
+  });
+
+  const list = document.getElementById('wrong-list');
+  list.innerHTML = '';
+  const ids = progress.wrong.filter((id) => ALL_QS[id]);
+  if (!ids.length) {
+    list.innerHTML = `<div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 text-center text-emerald-900"><div class="text-3xl">🎓</div><div class="font-black mt-1">錯題本是空的！</div><p class="text-sm mt-1">${progress.l4.best == null ? '先去第 1、4 關作答，第一次答錯的題目會出現在這裡。' : '你已經把錯題都練會了，去挑戰分類大師吧！'}</p></div>`;
+    return;
+  }
+  ids.forEach((id) => {
+    const item = Object.assign({}, ALL_QS[id]); delete item._order;
+    const card = document.createElement('div');
+    card.className = 'rounded-2xl border-2 border-rose-200 bg-rose-50/40 p-4 space-y-3';
+    card.innerHTML = `<div class="text-xs font-black text-rose-700">${id.startsWith('c') ? '第 1 關 法則檢核' : '第 4 關 案件 ' + id.slice(1)}</div><div class="q space-y-2"></div>`;
+    list.appendChild(card);
+    renderMCQ(card.querySelector('.q'), item, {
+      onSolved: () => {
+        progress.wrong = progress.wrong.filter((x) => x !== id); saveProgress();
+        const tag = document.createElement('div'); tag.className = 'text-sm font-black text-emerald-700'; tag.textContent = '🎓 這題畢業了！（下次打開錯題本就不會出現）';
+        card.appendChild(tag);
+        recordEvent('錯題重練', null, null, `${id} 答對`);
+      }
+    });
+  });
+}
+
+// ==================== 13. 學生報到、破關進度與紀錄 ====================
+// 紀錄存放：GitHub Pages 開啟且填好 GAS_URL 時，用 fetch 寫入老師的試算表；否則只存在這台裝置（預覽模式）。
+const GAS_URL = '';
+const Store = (() => {
+  const gs = (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : null;
+  const remote = !gs && GAS_URL && /(^|\.)github\.io$/.test(location.hostname);
+  const call = (fn, arg) => new Promise((res, rej) => gs.withSuccessHandler(res).withFailureHandler(rej)[fn](arg));
+  const postOnce = (action, data) => fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action, data }) })
+    .then((r) => r.json()).then((j) => { if (!j || !j.ok) throw new Error('save failed'); return j.result; });
+  // 試算表剛啟動時第一次可能失敗，等 2 秒自動重送一次
+  const post = (action, data) => postOnce(action, data).catch(() => new Promise((res) => setTimeout(res, 2000)).then(() => postOnce(action, data)));
+  const LKEY = 'dich-local-records', BKEY = 'dich-local-board';
+  const lget = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
+  const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  return {
+    mode: (gs || remote) ? 'cloud' : 'local',
+    log(ev) {
+      if (gs) return call('logEvent', ev);
+      if (remote) return post('log', ev);
+      const a = lget(LKEY); a.push(ev); lset(LKEY, a.slice(-500)); return Promise.resolve(true);
+    },
+    pass(entry) {
+      if (gs) return call('submitPass', entry);
+      if (remote) return post('pass', entry);
+      const a = lget(BKEY);
+      const i = a.findIndex((r) => r.cls === entry.cls && r.name === entry.name);
+      if (i < 0) a.push(entry); else if (entry.total > a[i].total) a[i] = entry;
+      lset(BKEY, a); return Promise.resolve(true);
+    },
+    board() {
+      if (gs) return call('getLeaderboard');
+      if (remote) return fetch(GAS_URL + '?action=board').then((r) => r.json()).then((j) => j.result || []);
+      return Promise.resolve(lget(BKEY));
+    }
+  };
+})();
+
+let player = null;
+let progress = freshProgress();
+function freshProgress() {
+  return { l1: { best: null, done: false }, l2: { best: null, done: false }, l3: { best: null, done: false }, l4: { best: null }, master: { bestStars: 0, rounds: 0, keyBest: null }, wrong: [], passedTotal: 0 };
+}
+const progressKey = () => `dich-progress::${player.cls}::${player.name}`;
+const candoKey = () => player && !player.demo ? `dich-cando::${player.cls}::${player.name}` : 'dich-cando::demo';
+function loadProgress() {
+  progress = freshProgress();
+  if (!player || player.demo) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(progressKey()) || 'null');
+    if (saved) { const f = freshProgress(); progress = Object.assign(f, saved); ['l1', 'l2', 'l3', 'l4', 'master'].forEach((k) => { progress[k] = Object.assign(f[k], saved[k] || {}); }); }
+  } catch (e) {}
+}
+function saveProgress() {
+  if (player && !player.demo) { try { localStorage.setItem(progressKey(), JSON.stringify(progress)); } catch (e) {} }
+  renderProgress();
+}
+function recordEvent(activity, score, max, detail) {
+  if (!player || player.demo) return;
+  Store.log({ cls: player.cls, name: player.name, activity, score, max, detail, clientTime: new Date().toISOString() })
+    .catch(() => showToast('紀錄暫時沒有送出（網路可能不穩），請告訴老師。', 'warn'));
+}
+
+function levelInfo() {
+  const p = progress;
+  return [
+    { key: 'l1', name: '第 1 關・發現秘密', rule: '展開整棵樹＋答對 3 題法則檢核', now: p.l1.best == null ? '尚未完成' : `最佳 ${p.l1.best} 分`, pass: !!p.l1.done, pts: p.l1.best || 0 },
+    { key: 'l2', name: '第 2 關・幫小妍接力', rule: '完成整棵分類樹', now: p.l2.best == null ? '尚未完成' : `最佳 ${p.l2.best} 分`, pass: !!p.l2.done, pts: p.l2.best || 0 },
+    { key: 'l3', name: '第 3 關・習作大挑戰', rule: '完成習作分類樹', now: p.l3.best == null ? '尚未完成' : `最佳 ${p.l3.best} 分`, pass: !!p.l3.done, pts: p.l3.best || 0 },
+    { key: 'l4', name: '第 4 關・偵探除錯營', rule: '第一次就答對 8 案以上', now: p.l4.best == null ? '尚未挑戰' : `最佳 ${p.l4.best} / 10 案`, pass: (p.l4.best || 0) >= 8, pts: (p.l4.best || 0) * 10 }
+  ];
+}
+const totalScore = () => levelInfo().reduce((t, l) => t + l.pts, 0);
+
+function checkAllPassed() {
+  renderProgress();
+  if (!player || player.demo) return;
+  const levels = levelInfo();
+  if (!levels.every((l) => l.pass)) return;
+  const total = totalScore();
+  if (total <= (progress.passedTotal || 0)) return;
+  const first = !progress.passedTotal;
+  progress.passedTotal = total;
+  saveProgress();
+  Store.pass({ cls: player.cls, name: player.name, total, detail: levels.map((l) => `${l.name.slice(0, 4).replace(/\s/g, '')}${l.pts}`).join('、'), clientTime: new Date().toISOString() })
+    .then(() => { if (!document.getElementById('stage-board').classList.contains('hidden')) loadLeaderboard(); })
+    .catch(() => showToast('過關榜暫時沒有更新（網路可能不穩），請告訴老師。', 'warn'));
+  recordEvent(first ? '全部過關' : '刷新過關總分', total, 210, '登上過關榜');
+  showToast(first ? `🎉 恭喜 ${player.name} 四關全破！總分 ${total} 分，已登上過關榜！` : `總分刷新為 ${total} 分，過關榜已更新！`, 'success');
+  celebrate();
+}
+
+function renderProgress() {
+  const list = document.getElementById('level-list');
+  if (!list) return;
+  document.getElementById('board-player').textContent = player ? (player.demo ? '目前是老師示範模式，成績不會記錄。' : `${player.cls}　${player.name}`) : '尚未報到';
+  list.innerHTML = '';
+  levelInfo().forEach((l) => {
+    const li = document.createElement('li');
+    li.className = 'rounded-2xl border-2 p-3.5 flex items-center justify-between gap-3 ' + (l.pass ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-slate-50');
+    li.innerHTML = `<div class="min-w-0"><div class="font-black text-slate-900">${l.pass ? '✅' : '⬜'} ${l.name}</div><div class="text-xs text-slate-500">過關條件：${l.rule}｜目前：${l.now}</div></div>
+      <button type="button" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold ${l.pass ? 'bg-white border border-emerald-300 text-emerald-800' : 'bg-emerald-600 text-white'}">${l.pass ? '再玩一次' : '前往挑戰'}</button>`;
+    li.querySelector('button').onclick = () => switchStage(l.key);
+    list.appendChild(li);
+  });
+  document.getElementById('total-score').textContent = totalScore();
+  const passed = levelInfo().filter((l) => l.pass).length;
+  document.getElementById('pass-status').innerHTML = passed === 4 ? '<span class="text-emerald-300">🏆 四關全破<br>已登上過關榜</span>' : `<span class="text-slate-300">已過 ${passed} / 4 關</span>`;
+  const m = progress.master;
+  document.getElementById('bonus-box').innerHTML = `<strong>🌟 加碼挑戰：</strong>分類大師 A 最佳 ${m.bestStars ? '★'.repeat(m.bestStars) : '尚未挑戰'}（完成 ${m.rounds || 0} 局）、檢索表追蹤 B 最佳 ${m.keyBest == null ? '尚未挑戰' : m.keyBest + ' / 5'}｜錯題本剩 ${progress.wrong.length} 題`;
+  renderMasterBest();
+}
+
+let boardFilter = '全部', boardRows = [];
+function loadLeaderboard() {
+  const note = document.getElementById('board-note');
+  note.textContent = '讀取中…';
+  Store.board().then((rows) => { boardRows = Array.isArray(rows) ? rows : []; renderLeaderboard(); })
+    .catch(() => { note.textContent = '過關榜讀取失敗，請稍後按「重新整理」。'; });
+}
+function renderLeaderboard() {
+  const classes = ['全部', '601', '602'];
+  boardRows.forEach((r) => { if (!classes.includes(String(r.cls))) classes.push(String(r.cls)); });
+  const f = document.getElementById('board-filter'); f.innerHTML = '';
+  classes.forEach((c) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'px-3 py-1.5 rounded-full text-xs font-bold ' + (boardFilter === c ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+    b.textContent = c; b.onclick = () => { boardFilter = c; renderLeaderboard(); };
+    f.appendChild(b);
+  });
+  const rows = boardRows.filter((r) => boardFilter === '全部' || String(r.cls) === boardFilter)
+    .sort((a, b) => (b.total - a.total) || String(a.time || a.clientTime).localeCompare(String(b.time || b.clientTime)));
+  const tbody = document.getElementById('board-rows'); tbody.innerHTML = '';
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    const mine = player && !player.demo && String(r.cls) === player.cls && r.name === player.name;
+    tr.className = 'border-b border-slate-100 ' + (mine ? 'bg-amber-50' : '');
+    const t = new Date(r.time || r.clientTime);
+    [i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1), String(r.cls), String(r.name) + (mine ? '（我）' : ''), String(r.total),
+      isNaN(t) ? '' : t.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })].forEach((c, ci) => {
+      const td = document.createElement('td');
+      td.className = 'py-2 pr-2 ' + (ci === 3 ? 'text-right font-black' : ci === 4 ? 'text-right text-xs text-slate-500' : ci === 2 ? 'font-bold' : '');
+      td.textContent = c; tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  document.getElementById('board-note').textContent = (rows.length ? `共 ${rows.length} 位偵探過關。` : '還沒有人過關，搶當第一位吧！') +
+    (Store.mode === 'cloud' ? '' : '　（預覽模式：紀錄只存在這台裝置。接上老師的 Google 試算表後，全班紀錄才會集中保存。）');
+}
+
+// ---- 報到
+function updatePlayerChip() {
+  const chip = document.getElementById('player-chip');
+  chip.hidden = !player;
+  if (!player) return;
+  document.getElementById('player-label').textContent = player.demo ? '老師示範模式' : `${player.cls} ${player.name}`;
+  document.getElementById('store-mode').textContent = player.demo ? '不記錄' : (Store.mode === 'cloud' ? '紀錄已連線' : '預覽模式');
+}
+function openLogin() { document.getElementById('login-overlay').hidden = false; setTimeout(() => document.getElementById('login-name').focus(), 50); }
+function setPlayer(p) {
+  player = p;
+  if (!p.demo) { try { localStorage.setItem('dich-player', JSON.stringify(p)); } catch (e) {} }
+  loadProgress();
+  document.getElementById('login-overlay').hidden = true;
+  updatePlayerChip();
+  resetL1(); resetL2(); resetL3(); startL4(); renderProgress(); refreshTabs();
+  if (!document.getElementById('stage-review').classList.contains('hidden')) renderReview();
+  if (!p.demo) recordEvent('報到', null, null, Store.mode === 'cloud' ? '' : '預覽模式');
+}
+function demoLogin() { setPlayer({ cls: '示範', name: '老師', demo: true }); }
+function initPlayer() {
+  const form = document.getElementById('login-form');
+  const other = document.getElementById('login-cls-other');
+  document.querySelectorAll('input[name="login-cls"]').forEach((r) => r.addEventListener('change', () => {
+    other.hidden = !document.getElementById('cls-other').checked; if (!other.hidden) other.focus();
+  }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const err = document.getElementById('login-error');
+    const pick = document.querySelector('input[name="login-cls"]:checked').value;
+    const cls = pick === '其他' ? other.value.trim() : pick;
+    const name = document.getElementById('login-name').value.trim().replace(/\s+/g, '');
+    if (!cls) { err.textContent = '請輸入你的班級。'; err.hidden = false; return; }
+    if (!name) { err.textContent = '請輸入你的姓名。'; err.hidden = false; return; }
+    err.hidden = true;
+    setPlayer({ cls: cls.slice(0, 10), name: name.slice(0, 12) });
+  });
+  try {
+    const saved = JSON.parse(localStorage.getItem('dich-player') || 'null');
+    if (saved && saved.cls && saved.name) { player = saved; loadProgress(); updatePlayerChip(); return; }
+  } catch (e) {}
+  openLogin();
+}
+
+// ==================== 14. 初始化 ====================
+function boot() {
+  initPlayer();
+  renderL3Cards();
+  resetL1(); resetL2(); resetL3(); startL4();
+  switchMaster('build'); newMasterRound();
+  renderProgress();
+  switchStage((location.hash || '#l1').slice(1), true);
+}
+window.addEventListener('hashchange', () => switchStage((location.hash || '#l1').slice(1), true));
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+</script>
+</body>
+</html>
