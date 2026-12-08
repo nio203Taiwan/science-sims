@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上傳科學影片｜馬公國小公播頻道第四台</title>
+<style>
+  :root { --bg: #0b1622; --card: #142a3c; --line: #27445d; --fg: #e8eff6; --muted: #9bb0c2; --accent: #4cc2ff; --ok: #4ade80; --bad: #f87171; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-left, 0px)) 64px; display: grid; gap: 20px; }
+  header { display: grid; gap: 6px; }
+  .tag { font-size: 13px; color: var(--accent); font-weight: 700; letter-spacing: .08em; }
+  h1 { margin: 0; font-size: 26px; }
+  p { margin: 0; color: var(--muted); line-height: 1.7; }
+  form, .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 16px; }
+  label { display: grid; gap: 6px; font-weight: 700; }
+  label small { font-weight: 400; color: var(--muted); }
+  input[type=text], select, textarea { width: 100%; font: inherit; color: var(--fg); background: #0e1f2e; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
+  textarea { min-height: 80px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px 14px; text-align: center; cursor: pointer; color: var(--muted); }
+  .drop.has { border-color: var(--accent); color: var(--fg); }
+  .drop input { display: none; }
+  button { font: inherit; font-weight: 700; font-size: 18px; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: #04202f; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .bar { height: 14px; background: #0e1f2e; border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .3s; }
+  .msg { font-weight: 700; }
+  .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
+  .status { font-size: 13px; color: var(--muted); }
+  .status b { color: var(--ok); }
+  .status.off b { color: var(--bad); }
+  [hidden] { display: none !important; }
+  @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="tag">馬公國小公播頻道第四台</div>
+    <h1>📹 上傳我的科學影片</h1>
+    <p>填好資料、選好影片就可以送出。上傳時請不要關掉這個頁面，手機記得先接上 Wi-Fi。</p>
+    <div id="status" class="status">連線狀態：檢查中…</div>
+  </header>
+
+  <form id="form" autocomplete="on">
+    <div class="row">
+      <label>班級 <small>例如 501</small><input type="text" id="cls" required maxlength="10" inputmode="numeric"></label>
+      <label>姓名<input type="text" id="name" required maxlength="12" autocomplete="name"></label>
+    </div>
+    <label>影片標題 <small>讓同學一看就知道在做什麼</small><input type="text" id="title" required maxlength="40" placeholder="例如：為什麼吸管可以把水吸上來？"></label>
+    <label>科學主題
+      <select id="topic" required>
+        <option value="">請選擇</option>
+        <option>力與運動</option>
+        <option>光與聲音</option>
+        <option>電與磁</option>
+        <option>熱與溫度</option>
+        <option>水與溶液</option>
+        <option>空氣與燃燒</option>
+        <option>生物與植物</option>
+        <option>地球、天氣與星空</option>
+        <option>其他</option>
+      </select>
+    </label>
+    <label>影片說明 <small>用兩三句話說說你的實驗或想法（可不填）</small><textarea id="desc" maxlength="300"></textarea></label>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="video/*" required>
+      <span id="dropText">👉 點這裡選擇影片檔</span>
+    </label>
+    <button id="send" type="submit">送出影片</button>
+  </form>
+
+  <section id="progress" class="panel" hidden>
+    <div class="msg" id="pmsg">準備上傳…</div>
+    <div class="bar"><div id="pbar"></div></div>
+    <p id="pdetail"></p>
+    <button id="again" type="button" hidden>再上傳一支</button>
+  </section>
+</main>
+
+<script>
+// 部署 Apps Script 後，把結尾是 /exec 的網址貼在這裡
+const GAS_URL = '';
+
+const $ = (id) => document.getElementById(id);
+const CHUNK = 8 * 1024 * 1024; // 每段 8 MB（必須是 256 KB 的倍數）
+
+function setStatus(online, text) {
+  $('status').className = 'status' + (online ? '' : ' off');
+  $('status').innerHTML = '連線狀態：<b>' + text + '</b>';
+}
+
+const callGas = (action, data) => fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action, data }) })
+  .then((r) => r.json())
+  .then((j) => { if (!j || !j.ok) throw new Error((j && j.error) || '伺服器沒有回應'); return j.result; });
+// Apps Script 剛啟動時第一次可能失敗，等 2 秒自動重送一次
+const callGasRetry = (action, data) => callGas(action, data).catch(() => new Promise((r) => setTimeout(r, 2000)).then(() => callGas(action, data)));
+
+if (!GAS_URL) {
+  setStatus(false, '尚未連線（老師還沒設定好，暫時不能上傳）');
+} else {
+  callGasRetry('ping', {}).then(() => setStatus(true, '已連線，可以上傳')).catch(() => setStatus(false, '連不上，請稍後再試'));
+}
+
+// 記住班級與姓名，下次不用重打
+['cls', 'name'].forEach((k) => {
+  try { const v = localStorage.getItem('stv-' + k); if (v) $(k).value = v; } catch (e) {}
+});
+
+$('file').addEventListener('change', () => {
+  const f = $('file').files[0];
+  $('drop').classList.toggle('has', !!f);
+  $('dropText').textContent = f ? '🎬 ' + f.name + '（' + mb(f.size) + ' MB）' : '👉 點這裡選擇影片檔';
+});
+
+function mb(n) { return (n / 1048576).toFixed(1); }
+
+// 把一段檔案 PUT 到雲端硬碟的續傳網址；回傳 { done, body }
+function putChunk(url, file, start, end, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Range', 'bytes ' + start + '-' + (end - 1) + '/' + file.size);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(start + e.loaded); };
+    xhr.onload = () => {
+      if (xhr.status === 308) resolve({ done: false });
+      else if (xhr.status === 200 || xhr.status === 201) resolve({ done: true, body: JSON.parse(xhr.responseText || '{}') });
+      else reject(new Error('上傳中斷（' + xhr.status + '）'));
+    };
+    xhr.onerror = () => reject(new Error('網路中斷'));
+    xhr.send(file.slice(start, end));
+  });
+}
+
+async function uploadFile(url, file, onProgress) {
+  let start = 0;
+  while (start < file.size) {
+    const end = Math.min(start + CHUNK, file.size);
+    let tries = 0, res;
+    for (;;) {
+      try { res = await putChunk(url, file, start, end, onProgress); break; }
+      catch (err) {
+        if (++tries >= 5) throw err;
+        $('pdetail').textContent = '網路不穩，' + (tries * 3) + ' 秒後自動重試這一段…';
+        await new Promise((r) => setTimeout(r, tries * 3000));
+      }
+    }
+    if (res.done) return res.body;
+    start = end;
+  }
+  throw new Error('上傳沒有完成');
+}
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const file = $('file').files[0];
+  const info = {
+    cls: $('cls').value.trim(), name: $('name').value.trim(), title: $('title').value.trim(),
+    topic: $('topic').value, desc: $('desc').value.trim()
+  };
+  if (!GAS_URL) { alertMsg('老師還沒設定好上傳系統，請晚點再試。'); return; }
+  if (!file) { alertMsg('請先選擇影片檔。'); return; }
+  if (!/^video\//.test(file.type) && !/\.(mp4|mov|m4v|avi|wmv|webm|3gp|mkv)$/i.test(file.name)) { alertMsg('這個檔案看起來不是影片喔。'); return; }
+  try { localStorage.setItem('stv-cls', info.cls); localStorage.setItem('stv-name', info.name); } catch (err) {}
+
+  $('send').disabled = true;
+  $('form').hidden = true;
+  $('progress').hidden = false;
+  $('again').hidden = true;
+  $('pmsg').className = 'msg';
+  $('pmsg').textContent = '準備上傳…';
+  $('pbar').style.width = '0';
+  $('pdetail').textContent = '';
+  const leave = (ev) => { ev.preventDefault(); ev.returnValue = ''; };
+  window.addEventListener('beforeunload', leave);
+
+  try {
+    const s = await callGasRetry('start', { ...info, size: file.size, mime: file.type || 'video/mp4', fileName: file.name });
+    $('pmsg').textContent = '上傳中，請不要關掉頁面…';
+    const t0 = Date.now();
+    const body = await uploadFile(s.uploadUrl, file, (sent) => {
+      const pct = Math.min(100, sent / file.size * 100);
+      $('pbar').style.width = pct.toFixed(1) + '%';
+      const sec = (Date.now() - t0) / 1000;
+      const left = sent > 0 ? Math.max(0, Math.round(sec * (file.size - sent) / sent)) : 0;
+      $('pdetail').textContent = mb(sent) + ' / ' + mb(file.size) + ' MB（' + pct.toFixed(0) + '%）' + (sec > 3 ? '，大約還要 ' + fmt(left) : '');
+    });
+    $('pmsg').textContent = '最後確認中…';
+    await callGasRetry('done', { ...info, fileId: body.id });
+    $('pbar').style.width = '100%';
+    $('pmsg').className = 'msg ok';
+    $('pmsg').textContent = '✅ 上傳成功！謝謝你的作品。';
+    $('pdetail').textContent = '「' + info.title + '」已經交給老師。';
+    $('form').reset();
+    ['cls', 'name'].forEach((k) => { try { $(k).value = localStorage.getItem('stv-' + k) || ''; } catch (err) {} });
+    $('file').dispatchEvent(new Event('change'));
+  } catch (err) {
+    $('pmsg').className = 'msg bad';
+    $('pmsg').textContent = '❌ 上傳失敗：' + err.message;
+    $('pdetail').textContent = '請確認網路後再送一次。如果一直失敗，請告訴老師。';
+    $('form').hidden = false;
+  } finally {
+    window.removeEventListener('beforeunload', leave);
+    $('send').disabled = false;
+    $('again').hidden = !$('form').hidden;
+  }
+});
+
+$('again').addEventListener('click', () => { $('progress').hidden = true; $('form').hidden = false; });
+
+function fmt(s) { return s >= 60 ? Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒' : s + ' 秒'; }
+function alertMsg(t) {
+  $('progress').hidden = false; $('pmsg').className = 'msg bad'; $('pmsg').textContent = t;
+  $('pdetail').textContent = ''; $('pbar').style.width = '0'; $('again').hidden = true;
+}
+</script>
+</body>
+</html>

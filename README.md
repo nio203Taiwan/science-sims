@@ -21,3 +21,9 @@
 奧斯特影片觀看檢測的作答歷程寫入另一份 Google 試算表，後端程式在 `oersted-story/apps-script/Code.gs`；部署後把網頁應用程式網址填進 `oersted-story/index.html` 的 `GAS_URL`。還沒填網址時，網頁是「預覽模式」，紀錄只存在學生自己的裝置。
 
 動物二分法闖關實驗室的紀錄寫入另一份 Google 試算表，後端程式在 `dichotomy-quest/apps-script/Code.gs`；部署後把網頁應用程式網址填進 `dichotomy-quest/index.html` 的 `GAS_URL`。還沒填網址時是「預覽模式」，紀錄只存在學生自己的裝置。
+
+## 馬公國小公播頻道第四台（科學影片系統）
+
+學生上傳頁：https://nio203taiwan.github.io/science-sims/science-tv/upload/
+
+影片會直接傳進老師雲端硬碟的「科學youtuber」資料夾，資料寫入另一份 Google 試算表的「影片」工作表。後端程式在 `science-tv/apps-script/Code.gs`；部署後把網頁應用程式網址填進 `science-tv/upload/index.html` 的 `GAS_URL`。
