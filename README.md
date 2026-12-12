@@ -27,3 +27,5 @@
 學生上傳頁：https://nio203taiwan.github.io/science-sims/science-tv/upload/
 
 影片會直接傳進老師雲端硬碟的「科學youtuber」資料夾，資料寫入另一份 Google 試算表的「影片」工作表。後端程式在 `science-tv/apps-script/Code.gs`；部署後把網頁應用程式網址填進 `science-tv/upload/index.html` 的 `GAS_URL`。
+
+上傳完成後，學生可以和 AI 小助教（Google Gemini）對話，檢查影片品質。品質標準在試算表的「品質標準」分頁，老師隨時增修，下一次對話就生效；對話紀錄在「AI對話」分頁。Gemini 金鑰放在 Apps Script 的「專案設定 → 指令碼屬性」，名稱 `GEMINI_API_KEY`（可另設 `GEMINI_MODEL` 換模型），不要寫進程式碼。

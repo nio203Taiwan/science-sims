@@ -33,6 +33,17 @@
   .status b { color: var(--ok); }
   .status.off b { color: var(--bad); }
   [hidden] { display: none !important; }
+  #chat h2 { margin: 0; font-size: 20px; }
+  .log { display: grid; gap: 12px; max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+  .bubble { padding: 12px 14px; border-radius: 14px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+  .bubble.ai { background: #0e1f2e; border: 1px solid var(--line); }
+  .bubble.ai::before { content: "🤖 AI 小助教"; display: block; font-size: 13px; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+  .bubble.student { background: #1d4a6b; justify-self: end; max-width: 85%; }
+  .bubble.wait { color: var(--muted); font-style: italic; }
+  .say { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .say textarea { min-height: 52px; }
+  .say button { font-size: 16px; padding: 0 18px; }
+  .ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); font-size: 15px; padding: 10px; }
   @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -78,6 +89,17 @@
     <div class="bar"><div id="pbar"></div></div>
     <p id="pdetail"></p>
     <button id="again" type="button" hidden>再上傳一支</button>
+  </section>
+
+  <section id="chat" class="panel" hidden>
+    <h2>🤖 和 AI 小助教聊聊你的影片</h2>
+    <p>AI 會依照老師訂的標準看你的影片，告訴你哪裡做得好、哪裡可以更好。看完可以回覆它、問它怎麼改。改好的影片可以再上傳一次。</p>
+    <div class="log" id="log"></div>
+    <div class="say" id="say" hidden>
+      <textarea id="msg" maxlength="500" placeholder="想問 AI 什麼？例如：我的解釋哪裡不清楚？"></textarea>
+      <button id="ask" type="button">送出</button>
+    </div>
+    <button id="retry" class="ghost" type="button" hidden>請 AI 再看一次影片</button>
   </section>
 </main>
 
@@ -197,6 +219,7 @@ $('form').addEventListener('submit', async (e) => {
     $('form').reset();
     ['cls', 'name'].forEach((k) => { try { $(k).value = localStorage.getItem('stv-' + k) || ''; } catch (err) {} });
     $('file').dispatchEvent(new Event('change'));
+    startChat(body.id);
   } catch (err) {
     $('pmsg').className = 'msg bad';
     $('pmsg').textContent = '❌ 上傳失敗：' + err.message;
@@ -209,7 +232,65 @@ $('form').addEventListener('submit', async (e) => {
   }
 });
 
-$('again').addEventListener('click', () => { $('progress').hidden = true; $('form').hidden = false; });
+$('again').addEventListener('click', () => { $('progress').hidden = true; $('chat').hidden = true; $('form').hidden = false; });
+
+// ==================== AI 小助教對話 ====================
+let chatFile = null, history = [];
+
+function bubble(role, text) {
+  const div = document.createElement('div');
+  div.className = 'bubble ' + role;
+  div.textContent = text;
+  $('log').appendChild(div);
+  div.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  return div;
+}
+
+async function startChat(fileId) {
+  chatFile = fileId; history = [];
+  $('log').innerHTML = '';
+  $('chat').hidden = false;
+  $('say').hidden = true;
+  $('retry').hidden = true;
+  const wait = bubble('ai wait', 'AI 正在看你的影片，大約需要 1 到 2 分鐘，請稍等…');
+  try {
+    const r = await callGas('review', { fileId });
+    wait.remove();
+    history.push({ role: 'ai', text: r.reply });
+    bubble('ai', r.reply);
+    $('say').hidden = false;
+  } catch (err) {
+    wait.className = 'bubble ai';
+    wait.textContent = '😅 ' + err.message;
+    $('retry').hidden = false;
+  }
+}
+
+$('retry').addEventListener('click', () => startChat(chatFile));
+
+async function ask() {
+  const text = $('msg').value.trim();
+  if (!text || !chatFile) return;
+  $('msg').value = '';
+  $('ask').disabled = true;
+  bubble('student', text);
+  history.push({ role: 'student', text });
+  const wait = bubble('ai wait', 'AI 正在想…');
+  try {
+    const r = await callGas('chat', { fileId: chatFile, history });
+    wait.remove();
+    history.push({ role: 'ai', text: r.reply });
+    bubble('ai', r.reply);
+  } catch (err) {
+    history.pop();
+    wait.className = 'bubble ai';
+    wait.textContent = '😅 ' + err.message;
+  } finally {
+    $('ask').disabled = false;
+  }
+}
+$('ask').addEventListener('click', ask);
+$('msg').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } });
 
 function fmt(s) { return s >= 60 ? Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒' : s + ' 秒'; }
 function alertMsg(t) {
